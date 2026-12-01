@@ -2,14 +2,7 @@ services:
   - type: web
     name: finance-job-radar
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: node server.js
     healthCheckPath: /health
-    disk:
-      name: radar-data
-      mountPath: /data
-      sizeGB: 1
-    envVars:
-      - key: DATA_DIR
-        value: /data

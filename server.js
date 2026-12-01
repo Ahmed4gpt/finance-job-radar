@@ -3,7 +3,7 @@ import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob } from './src/matcher.js';
 import { collectJobsFromSources } from './src/sources.js';
-import { loadState, saveState } from './src/store.js';
+import { initStore, isGistPersistenceEnabled, loadState, saveState } from './src/store.js';
 
 const PORT = Number(process.env.PORT || 3456);
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:alerts@example.com';
@@ -154,6 +154,7 @@ app.get('/health', (_req, res) => {
 app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
+    persistence: isGistPersistenceEnabled() ? 'gist' : 'local',
     pollIntervalSeconds: state.config.pollIntervalSeconds,
     subscriptionCount: state.subscriptions.length,
     jobsCount: state.jobs.length,
@@ -279,9 +280,15 @@ app.post('/api/check-now', async (_req, res) => {
   res.json(result);
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Finance Radar listening on http://0.0.0.0:${PORT}`);
-  runCheck({ notify: false })
-    .catch((e) => console.error('Initial check error:', e))
-    .finally(() => scheduleNextPoll());
-});
+async function start() {
+  state = await initStore();
+  webpush.setVapidDetails(VAPID_SUBJECT, state.vapidKeys.publicKey, state.vapidKeys.privateKey);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Finance Radar listening on http://0.0.0.0:${PORT} (persistence=${isGistPersistenceEnabled() ? 'gist' : 'local'})`);
+    runCheck({ notify: false })
+      .catch((e) => console.error('Initial check error:', e))
+      .finally(() => scheduleNextPoll());
+  });
+}
+
+start();
