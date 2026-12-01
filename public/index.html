@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Finance Radar" />
+    <meta name="theme-color" content="#09131f" />
+    <title>Finance Radar</title>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-bar">
+        <div>
+          <h1>Finance Radar</h1>
+          <p id="statusLine" class="muted">Connecting...</p>
+        </div>
+        <button id="checkNowBtn" class="btn btn-secondary">Check Now</button>
+      </header>
+
+      <section id="iosInstallBanner" class="card banner hidden">
+        <strong>Install on iPhone for Push Alerts</strong>
+        <p>
+          In Safari, tap <strong>Share</strong> then <strong>Add to Home Screen</strong>, and open
+          <strong>Finance Radar</strong> from your Home Screen to enable lock-screen alerts.
+        </p>
+      </section>
+
+      <section class="card alert-card">
+        <div class="alert-row">
+          <div>
+            <strong id="alertStateTitle">iPhone Push Alerts</strong>
+            <p id="alertStateSub" class="muted">Checking notification support...</p>
+          </div>
+          <div class="btn-group">
+            <button id="enableAlertsBtn" class="btn btn-primary">Enable Alerts</button>
+            <button id="testAlertBtn" class="btn btn-secondary hidden">Test Alert</button>
+          </div>
+        </div>
+      </section>
+
+      <main id="feedView">
+        <div class="section-head">
+          <h2>Matched Roles <span id="jobCount" class="pill">0</span></h2>
+          <span class="muted small">Excludes FP&amp;A</span>
+        </div>
+        <div class="filter-tabs" role="tablist">
+          <button type="button" class="filter-tab active" data-filter="new">New <span id="countNew">0</span></button>
+          <button type="button" class="filter-tab" data-filter="applied">Applied <span id="countApplied">0</span></button>
+          <button type="button" class="filter-tab" data-filter="hidden">Hidden <span id="countHidden">0</span></button>
+        </div>
+        <div id="jobsList" class="jobs-list"></div>
+      </main>
+
+      <main id="settingsView" class="hidden">
+        <form id="settingsForm" class="card form-stack">
+          <h2>Filters &amp; 30s Sources</h2>
+
+          <label>
+            Poll Interval (seconds, min 15)
+            <input type="number" id="pollIntervalSeconds" min="15" max="3600" value="30" />
+          </label>
+
+          <label>
+            Location Filter (comma-separated, leave blank for anywhere)
+            <input type="text" id="locationKeywords" placeholder="e.g. dubai, uae, riyadh, remote" />
+          </label>
+
+          <label>
+            Include Titles / Synonyms (comma-separated)
+            <textarea id="includeKeywords" rows="4"></textarea>
+          </label>
+
+          <label>
+            Strict Exclude Keywords (comma-separated)
+            <textarea id="excludeKeywords" rows="2"></textarea>
+          </label>
+
+          <label>
+            Muted Companies (comma-separated, never alert)
+            <input type="text" id="mutedCompanies" placeholder="e.g. Acme Corp, Example Recruitment" />
+          </label>
+
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="enableRemotive" />
+              <span>Remotive Finance Jobs (No key)</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="enableArbeitnow" />
+              <span>Arbeitnow Jobs (No key)</span>
+            </label>
+          </div>
+
+          <label>
+            Greenhouse Company Slugs (comma-separated, fastest ATS)
+            <input type="text" id="greenhouseBoards" placeholder="e.g. stripe, airbnb, monzo" />
+          </label>
+
+          <label>
+            Lever Company Slugs (comma-separated)
+            <input type="text" id="leverBoards" placeholder="e.g. netflix, spotify" />
+          </label>
+
+          <label>
+            Ashby Company Slugs (comma-separated)
+            <input type="text" id="ashbyBoards" placeholder="e.g. ramp, deel" />
+          </label>
+
+          <label>
+            Custom RSS / Atom Job Feeds (one URL per line)
+            <textarea id="rssFeeds" rows="2" placeholder="https://example.com/jobs.rss"></textarea>
+          </label>
+
+          <fieldset class="sub-box">
+            <legend>Adzuna API (Optional regional board)</legend>
+            <label class="toggle">
+              <input type="checkbox" id="adzunaEnabled" />
+              <span>Enable Adzuna</span>
+            </label>
+            <div class="grid-2">
+              <label>Country Code <input type="text" id="adzunaCountry" placeholder="gb, us, ae, za" /></label>
+              <label>App ID <input type="text" id="adzunaAppId" /></label>
+            </div>
+            <label>App Key <input type="password" id="adzunaAppKey" /></label>
+          </fieldset>
+
+          <fieldset class="sub-box">
+            <legend>SerpAPI Google Jobs (Optional)</legend>
+            <label class="toggle">
+              <input type="checkbox" id="serpapiEnabled" />
+              <span>Enable Google Jobs</span>
+            </label>
+            <label>Location <input type="text" id="serpapiLocation" placeholder="e.g. Dubai, United Arab Emirates" /></label>
+            <label>Query <input type="text" id="serpapiQuery" /></label>
+            <label>API Key <input type="password" id="serpapiApiKey" /></label>
+          </fieldset>
+
+          <button type="submit" class="btn btn-primary full-width">Save Settings</button>
+          <p id="saveStatus" class="muted small"></p>
+        </form>
+      </main>
+
+      <nav class="bottom-nav">
+        <button id="navFeed" class="nav-btn active">Live Feed</button>
+        <button id="navSettings" class="nav-btn">Filters &amp; Sources</button>
+      </nav>
+    </div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { matchJob } from '../src/matcher.js';
+
+const baseConfig = {
+  locationKeywords: []
+};
+
+test('matches Finance Business Partner and Finance Manager synonyms', () => {
+  const positives = [
+    'Finance Business Partner',
+    'Senior Finance Business Partner - Commercial',
+    'Commercial Finance Manager',
+    'Regional Finance Manager',
+    'Finance Manager',
+    'Business Finance Partner',
+    'Group Finance Manager',
+    'Head of Finance'
+  ];
+
+  for (const title of positives) {
+    const res = matchJob({ title, location: 'Remote' }, baseConfig);
+    assert.equal(res.matched, true, `Expected "${title}" to match`);
+  }
+});
+
+test('strictly excludes FP&A roles even if combined with Manager or Business Partner', () => {
+  const negatives = [
+    'FP&A Manager',
+    'Senior FP&A Manager',
+    'FP&A Business Partner',
+    'Finance Manager - FP&A',
+    'Financial Planning & Analysis Manager',
+    'Financial Planning and Analysis Business Partner',
+    'FPNA Manager'
+  ];
+
+  for (const title of negatives) {
+    const res = matchJob({ title, location: 'Remote' }, baseConfig);
+    assert.equal(res.matched, false, `Expected "${title}" to be excluded`);
+  }
+});
+
+test('respects location filter when configured', () => {
+  const cfg = { locationKeywords: ['dubai', 'remote'] };
+  assert.equal(matchJob({ title: 'Finance Manager', location: 'Dubai, UAE' }, cfg).matched, true);
+  assert.equal(matchJob({ title: 'Finance Manager', location: 'London, UK' }, cfg).matched, false);
+});
+
+test('excludes muted companies', () => {
+  const cfg = { mutedCompanies: ['Acme Recruiting'] };
+  assert.equal(matchJob({ title: 'Finance Manager', company: 'Acme Recruiting LLC', location: 'Remote' }, cfg).matched, false);
+  assert.equal(matchJob({ title: 'Finance Manager', company: 'Stripe', location: 'Remote' }, cfg).matched, true);
+});

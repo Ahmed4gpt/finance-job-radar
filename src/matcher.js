@@ -1,0 +1,102 @@
+export const DEFAULT_INCLUDE_KEYWORDS = [
+  'finance business partner',
+  'financial business partner',
+  'commercial finance partner',
+  'business finance partner',
+  'finance partner',
+  'finance manager',
+  'financial manager',
+  'commercial finance manager',
+  'corporate finance manager',
+  'group finance manager',
+  'regional finance manager',
+  'operations finance manager',
+  'business finance manager',
+  'country finance manager',
+  'strategic finance manager',
+  'project finance manager',
+  'manager, finance',
+  'manager - finance',
+  'manager of finance',
+  'finance lead',
+  'business finance lead',
+  'head of finance'
+];
+
+export const DEFAULT_EXCLUDE_KEYWORDS = [
+  'fp&a',
+  'fp & a',
+  'fpna',
+  'fp/a',
+  'financial planning & analysis',
+  'financial planning and analysis',
+  'financial planning'
+];
+
+function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsPhrase(haystack, phrase) {
+  const clean = normalize(phrase);
+  if (!clean) return false;
+  // Use word boundaries for alphanumeric edges so e.g. "fp&a" still matches cleanly
+  const startBound = /^[a-z0-9]/.test(clean) ? '\\b' : '';
+  const endBound = /[a-z0-9]$/.test(clean) ? '\\b' : '';
+  const re = new RegExp(`${startBound}${escapeRegex(clean)}${endBound}`, 'i');
+  return re.test(haystack);
+}
+
+/**
+ * Returns { matched: boolean, reason?: string } for a job listing.
+ */
+export function matchJob(job, config) {
+  const title = normalize(job.title);
+  if (!title) return { matched: false, reason: 'empty-title' };
+
+  const excludes = config.excludeKeywords?.length
+    ? config.excludeKeywords
+    : DEFAULT_EXCLUDE_KEYWORDS;
+
+  for (const bad of excludes) {
+    if (containsPhrase(title, bad)) {
+      return { matched: false, reason: `excluded:${bad}` };
+    }
+  }
+
+  const company = normalize(job.company);
+  const muted = (config.mutedCompanies || []).map(normalize).filter(Boolean);
+  if (company && muted.some((m) => company === m || company.includes(m))) {
+    return { matched: false, reason: `muted-company:${company}` };
+  }
+
+  const includes = config.includeKeywords?.length
+    ? config.includeKeywords
+    : DEFAULT_INCLUDE_KEYWORDS;
+
+  const matchedKeyword = includes.find((kw) => containsPhrase(title, kw));
+  if (!matchedKeyword) {
+    return { matched: false, reason: 'no-title-match' };
+  }
+
+  const locFilters = (config.locationKeywords || [])
+    .map(normalize)
+    .filter(Boolean);
+
+  if (locFilters.length > 0) {
+    const locBlob = normalize(`${job.location || ''} ${job.title || ''}`);
+    const locOk = locFilters.some((loc) => locBlob.includes(loc));
+    if (!locOk) {
+      return { matched: false, reason: 'location-mismatch' };
+    }
+  }
+
+  return { matched: true, matchedKeyword };
+}
