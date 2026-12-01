@@ -261,6 +261,12 @@ app.put('/api/config', async (req, res) => {
     excludeKeywords: Array.isArray(next.excludeKeywords) ? next.excludeKeywords : state.config.excludeKeywords,
     locationKeywords: Array.isArray(next.locationKeywords) ? next.locationKeywords : state.config.locationKeywords,
     mutedCompanies: Array.isArray(next.mutedCompanies) ? next.mutedCompanies : state.config.mutedCompanies,
+    enableLinkedInGuest:
+      typeof next.enableLinkedInGuest === 'boolean' ? next.enableLinkedInGuest : state.config.enableLinkedInGuest,
+    linkedInLocation:
+      typeof next.linkedInLocation === 'string' && next.linkedInLocation.trim()
+        ? next.linkedInLocation.trim()
+        : state.config.linkedInLocation,
     enableRemotive: typeof next.enableRemotive === 'boolean' ? next.enableRemotive : state.config.enableRemotive,
     enableArbeitnow: typeof next.enableArbeitnow === 'boolean' ? next.enableArbeitnow : state.config.enableArbeitnow,
     greenhouseBoards: Array.isArray(next.greenhouseBoards) ? next.greenhouseBoards : state.config.greenhouseBoards,

@@ -87,6 +87,10 @@
 
           <div class="toggles">
             <label class="toggle">
+              <input type="checkbox" id="enableLinkedInGuest" />
+              <span>LinkedIn Public Riyadh Search (No login, auto-backoff)</span>
+            </label>
+            <label class="toggle">
               <input type="checkbox" id="enableRemotive" />
               <span>Remotive Finance Jobs (No key)</span>
             </label>
@@ -95,6 +99,11 @@
               <span>Arbeitnow Jobs (No key)</span>
             </label>
           </div>
+
+          <label>
+            LinkedIn Target City
+            <input type="text" id="linkedInLocation" placeholder="Riyadh, Saudi Arabia" />
+          </label>
 
           <label>
             Greenhouse Company Slugs (comma-separated, fastest ATS)
@@ -134,6 +143,10 @@
             <label class="toggle">
               <input type="checkbox" id="serpapiEnabled" />
               <span>Enable Google Jobs</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="serpapiOnlyLinkedIn" />
+              <span>LinkedIn listings only</span>
             </label>
             <label>Location <input type="text" id="serpapiLocation" placeholder="e.g. Dubai, United Arab Emirates" /></label>
             <label>Query <input type="text" id="serpapiQuery" /></label>

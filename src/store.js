@@ -36,10 +36,12 @@ export function createDefaultState() {
       pollIntervalSeconds: 30,
       includeKeywords: DEFAULT_INCLUDE_KEYWORDS,
       excludeKeywords: DEFAULT_EXCLUDE_KEYWORDS,
-      locationKeywords: [],
+      locationKeywords: ['riyadh', 'saudi', 'ksa', 'الرياض'],
       mutedCompanies: [],
-      enableRemotive: true,
-      enableArbeitnow: true,
+      enableLinkedInGuest: true,
+      linkedInLocation: 'Riyadh, Saudi Arabia',
+      enableRemotive: false,
+      enableArbeitnow: false,
       greenhouseBoards: [],
       leverBoards: [],
       ashbyBoards: [],
@@ -53,8 +55,9 @@ export function createDefaultState() {
       serpapi: {
         enabled: false,
         apiKey: '',
-        location: '',
-        query: '"Finance Manager" OR "Finance Business Partner" -"FP&A"'
+        location: 'Riyadh, Saudi Arabia',
+        query: '"Finance Manager" OR "Finance Business Partner" -"FP&A"',
+        onlyLinkedIn: true
       }
     },
     seenIds: [],

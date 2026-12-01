@@ -1,4 +1,9 @@
 const FETCH_TIMEOUT_MS = 12000;
+let linkedInBackoffUntil = 0;
+
+function stripTags(html) {
+  return decodeXml(String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).trim();
+}
 
 async function fetchJson(url) {
   const controller = new AbortController();
@@ -115,21 +120,29 @@ async function fetchRss(feedUrl) {
   const xml = await fetchText(feedUrl);
   const items = xml.match(/<(item|entry)[\s\S]*?<\/\1>/gi) || [];
   return items.map((item, idx) => {
-    const title = extractTag(item, 'title');
+    const title = stripTags(extractTag(item, 'title'));
     let link = extractTag(item, 'link');
     if (!link) {
       const hrefMatch = item.match(/<link[^>]+href=["']([^"']+)["']/i);
-      if (hrefMatch) link = hrefMatch[1];
+      if (hrefMatch) link = decodeXml(hrefMatch[1]);
     }
+    // Unwrap Google Alerts redirect URLs (?url=https://...)
+    try {
+      const parsed = new URL(link);
+      const inner = parsed.searchParams.get('url');
+      if (inner) link = inner;
+    } catch {}
+    const bodyText = stripTags(extractTag(item, 'content') || extractTag(item, 'description') || '');
     const guid = extractTag(item, 'guid') || extractTag(item, 'id') || link || `${feedUrl}#${idx}`;
     const pubDate = extractTag(item, 'pubDate') || extractTag(item, 'updated') || new Date().toISOString();
+    const locHint = /riyadh|saudi|ksa|الرياض/i.test(`${title} ${bodyText}`) ? 'Riyadh, Saudi Arabia' : 'See posting';
     return {
       id: `rss:${guid}`,
       title,
-      company: extractTag(item, 'author') || new URL(feedUrl).hostname,
-      location: 'See posting',
+      company: stripTags(extractTag(item, 'author')) || new URL(feedUrl).hostname,
+      location: locHint,
       url: link || feedUrl,
-      source: `RSS (${new URL(feedUrl).hostname})`,
+      source: /linkedin\.com/i.test(link) ? 'LinkedIn (RSS)' : `RSS (${new URL(feedUrl).hostname})`,
       publishedAt: pubDate
     };
   });
@@ -152,8 +165,75 @@ async function fetchAdzuna(cfg) {
   }));
 }
 
+async function fetchLinkedInGuest(location = 'Riyadh, Saudi Arabia') {
+  if (Date.now() < linkedInBackoffUntil) {
+    const mins = Math.ceil((linkedInBackoffUntil - Date.now()) / 60000);
+    throw new Error(`Rate-limited (cooling down ${mins}m)`);
+  }
+
+  const queries = ['Finance Business Partner', 'Finance Manager'];
+  const jobs = [];
+  const seen = new Set();
+
+  for (const kw of queries) {
+    const params = new URLSearchParams({
+      keywords: kw,
+      location,
+      f_TPR: 'r86400',
+      sortBy: 'DD'
+    });
+    const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Accept-Language': 'en-US,en;q=0.9'
+        }
+      });
+      if (res.status === 429 || res.status === 999) {
+        linkedInBackoffUntil = Date.now() + 10 * 60 * 1000;
+        throw new Error(`HTTP ${res.status} (cooling down 10m)`);
+      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const html = await res.text();
+      const cards = html.match(/<li[\s\S]*?<\/li>/gi) || [];
+      for (const card of cards) {
+        const hrefMatch = card.match(/href=["'](https:\/\/[^"']*linkedin\.com\/jobs\/view\/[^"'?]+)[^"']*["']/i);
+        const titleMatch = card.match(/class=["'][^"']*base-search-card__title[^"']*["'][^>]*>([\s\S]*?)<\/h3>/i);
+        const companyMatch = card.match(/class=["'][^"']*base-search-card__subtitle[^"']*["'][^>]*>([\s\S]*?)<\/h4>/i);
+        const locMatch = card.match(/class=["'][^"']*job-search-card__location[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+        const timeMatch = card.match(/<time[^>]*datetime=["']([^"']+)["']/i);
+        const jobUrl = hrefMatch?.[1];
+        const title = stripTags(titleMatch?.[1]);
+        if (!jobUrl || !title || seen.has(jobUrl)) continue;
+        seen.add(jobUrl);
+        jobs.push({
+          id: `linkedin:${jobUrl}`,
+          title,
+          company: stripTags(companyMatch?.[1]) || 'LinkedIn Employer',
+          location: stripTags(locMatch?.[1]) || location,
+          url: jobUrl,
+          source: 'LinkedIn',
+          publishedAt: timeMatch?.[1] || new Date().toISOString()
+        });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return jobs;
+}
+
 async function fetchSerpApi(cfg) {
-  const { apiKey, location = '', query = '"Finance Manager" OR "Finance Business Partner" -"FP&A"' } = cfg;
+  const {
+    apiKey,
+    location = 'Riyadh, Saudi Arabia',
+    query = '"Finance Manager" OR "Finance Business Partner" -"FP&A"',
+    onlyLinkedIn = true
+  } = cfg;
   if (!apiKey) return [];
   const params = new URLSearchParams({
     engine: 'google_jobs',
@@ -162,20 +242,37 @@ async function fetchSerpApi(cfg) {
   });
   if (location) params.set('location', location);
   const data = await fetchJson(`https://serpapi.com/search.json?${params.toString()}`);
-  return (data.jobs_results || []).map((j) => ({
-    id: `serpapi:${j.job_id || `${j.title}:${j.company_name}`}`,
-    title: j.title,
-    company: j.company_name || 'Unknown',
-    location: j.location || location || 'Unspecified',
-    url: j.apply_options?.[0]?.link || j.share_link || 'https://www.google.com/search?q=jobs',
-    source: `Google Jobs (${j.via || 'SerpAPI'})`,
-    publishedAt: new Date().toISOString()
-  }));
+  let rows = data.jobs_results || [];
+  if (onlyLinkedIn) {
+    rows = rows.filter(
+      (j) =>
+        /linkedin/i.test(j.via || '') ||
+        (j.apply_options || []).some((opt) => /linkedin/i.test(opt.title || opt.link || ''))
+    );
+  }
+  return rows.map((j) => {
+    const linkedInOpt = (j.apply_options || []).find((opt) => /linkedin/i.test(opt.title || opt.link || ''));
+    return {
+      id: `serpapi:${j.job_id || `${j.title}:${j.company_name}`}`,
+      title: j.title,
+      company: j.company_name || 'Unknown',
+      location: j.location || location || 'Unspecified',
+      url: linkedInOpt?.link || j.apply_options?.[0]?.link || j.share_link || 'https://www.google.com/search?q=jobs',
+      source: `LinkedIn (${j.via || 'Google Jobs'})`,
+      publishedAt: new Date().toISOString()
+    };
+  });
 }
 
 export async function collectJobsFromSources(config) {
   const tasks = [];
 
+  if (config.enableLinkedInGuest) {
+    tasks.push({
+      key: 'linkedin-guest',
+      run: () => fetchLinkedInGuest(config.linkedInLocation || 'Riyadh, Saudi Arabia')
+    });
+  }
   if (config.enableRemotive) {
     tasks.push({ key: 'remotive', run: fetchRemotive });
   }

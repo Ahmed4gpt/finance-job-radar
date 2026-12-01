@@ -49,7 +49,10 @@ function renderJobs(data) {
   $('countApplied').textContent = String(appliedJobs.length);
   $('countHidden').textContent = String(hiddenJobs.length);
   $('jobCount').textContent = String(newJobs.length);
-  $('statusLine').textContent = `Every ${pollIntervalSeconds}s • Last check ${timeAgo(stats.lastCheckAt)} • ${subscriptionCount} device(s)`;
+  const sourceNote = Object.entries(stats.sourceStatus || {})
+    .map(([k, v]) => (v.ok ? `${k}: ${v.count}` : `${k}: ${v.error}`))
+    .join(' | ');
+  $('statusLine').textContent = `Every ${pollIntervalSeconds}s • Last check ${timeAgo(stats.lastCheckAt)} • ${subscriptionCount} device(s)${sourceNote ? ` • ${sourceNote}` : ''}`;
 
   const filtered =
     currentFilter === 'applied' ? appliedJobs : currentFilter === 'hidden' ? hiddenJobs : newJobs;
@@ -165,6 +168,8 @@ async function loadSettings() {
   $('includeKeywords').value = (cfg.includeKeywords || []).join(', ');
   $('excludeKeywords').value = (cfg.excludeKeywords || []).join(', ');
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
+  $('enableLinkedInGuest').checked = Boolean(cfg.enableLinkedInGuest);
+  $('linkedInLocation').value = cfg.linkedInLocation || 'Riyadh, Saudi Arabia';
   $('enableRemotive').checked = Boolean(cfg.enableRemotive);
   $('enableArbeitnow').checked = Boolean(cfg.enableArbeitnow);
   $('greenhouseBoards').value = (cfg.greenhouseBoards || []).join(', ');
@@ -176,7 +181,8 @@ async function loadSettings() {
   $('adzunaAppId').value = cfg.adzuna?.appId || '';
   $('adzunaAppKey').value = cfg.adzuna?.appKey || '';
   $('serpapiEnabled').checked = Boolean(cfg.serpapi?.enabled);
-  $('serpapiLocation').value = cfg.serpapi?.location || '';
+  $('serpapiOnlyLinkedIn').checked = cfg.serpapi?.onlyLinkedIn !== false;
+  $('serpapiLocation').value = cfg.serpapi?.location || 'Riyadh, Saudi Arabia';
   $('serpapiQuery').value = cfg.serpapi?.query || '';
   $('serpapiApiKey').value = cfg.serpapi?.apiKey || '';
 }
@@ -229,6 +235,8 @@ $('settingsForm').addEventListener('submit', async (e) => {
     includeKeywords: splitCsv($('includeKeywords').value),
     excludeKeywords: splitCsv($('excludeKeywords').value),
     mutedCompanies: splitCsv($('mutedCompanies').value),
+    enableLinkedInGuest: $('enableLinkedInGuest').checked,
+    linkedInLocation: $('linkedInLocation').value.trim() || 'Riyadh, Saudi Arabia',
     enableRemotive: $('enableRemotive').checked,
     enableArbeitnow: $('enableArbeitnow').checked,
     greenhouseBoards: splitCsv($('greenhouseBoards').value),
@@ -246,6 +254,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
     },
     serpapi: {
       enabled: $('serpapiEnabled').checked,
+      onlyLinkedIn: $('serpapiOnlyLinkedIn').checked,
       location: $('serpapiLocation').value.trim(),
       query: $('serpapiQuery').value.trim(),
       apiKey: $('serpapiApiKey').value.trim()
