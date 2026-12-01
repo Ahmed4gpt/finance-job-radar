@@ -27,6 +27,13 @@ function getEnvVapidKeys() {
   return null;
 }
 
+export const STATIC_RIYADH_CONFIG = {
+  includeKeywords: DEFAULT_INCLUDE_KEYWORDS,
+  excludeKeywords: DEFAULT_EXCLUDE_KEYWORDS,
+  locationKeywords: ['riyadh', 'saudi', 'ksa', 'الرياض'],
+  linkedInLocation: 'Riyadh, Saudi Arabia'
+};
+
 export function createDefaultState() {
   const vapidKeys = getEnvVapidKeys() || webpush.generateVAPIDKeys();
   return {
@@ -34,31 +41,9 @@ export function createDefaultState() {
     subscriptions: [],
     config: {
       pollIntervalSeconds: 30,
-      includeKeywords: DEFAULT_INCLUDE_KEYWORDS,
-      excludeKeywords: DEFAULT_EXCLUDE_KEYWORDS,
-      locationKeywords: ['riyadh', 'saudi', 'ksa', 'الرياض'],
+      ...STATIC_RIYADH_CONFIG,
       mutedCompanies: [],
-      enableLinkedInGuest: true,
-      linkedInLocation: 'Riyadh, Saudi Arabia',
-      enableRemotive: false,
-      enableArbeitnow: false,
-      greenhouseBoards: [],
-      leverBoards: [],
-      ashbyBoards: [],
-      rssFeeds: [],
-      adzuna: {
-        enabled: false,
-        country: 'gb',
-        appId: '',
-        appKey: ''
-      },
-      serpapi: {
-        enabled: false,
-        apiKey: '',
-        location: 'Riyadh, Saudi Arabia',
-        query: '"Finance Manager" OR "Finance Business Partner" -"FP&A"',
-        onlyLinkedIn: true
-      }
+      rssFeeds: []
     },
     seenIds: [],
     seededSources: [],
@@ -80,10 +65,10 @@ function mergeWithDefaults(parsed) {
     ...parsed,
     vapidKeys: envVapid || (parsed?.vapidKeys?.publicKey ? parsed.vapidKeys : defaults.vapidKeys),
     config: {
-      ...defaults.config,
-      ...(parsed?.config || {}),
-      adzuna: { ...defaults.config.adzuna, ...(parsed?.config?.adzuna || {}) },
-      serpapi: { ...defaults.config.serpapi, ...(parsed?.config?.serpapi || {}) }
+      pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
+      ...STATIC_RIYADH_CONFIG,
+      mutedCompanies: Array.isArray(parsed?.config?.mutedCompanies) ? parsed.config.mutedCompanies : [],
+      rssFeeds: Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds : []
     },
     stats: { ...defaults.stats, ...(parsed?.stats || {}) }
   };
@@ -128,7 +113,6 @@ export async function initStore() {
       console.log('Loaded state from GitHub Gist.');
       return merged;
     }
-    // Seed new/empty Gist with initial state
     await pushToGist(local, gist);
     console.log('Initialized GitHub Gist with initial state.');
     return local;

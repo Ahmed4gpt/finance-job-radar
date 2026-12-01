@@ -257,24 +257,8 @@ app.put('/api/config', async (req, res) => {
   state.config = {
     ...state.config,
     pollIntervalSeconds: Math.max(15, Number(next.pollIntervalSeconds || state.config.pollIntervalSeconds || 30)),
-    includeKeywords: Array.isArray(next.includeKeywords) ? next.includeKeywords : state.config.includeKeywords,
-    excludeKeywords: Array.isArray(next.excludeKeywords) ? next.excludeKeywords : state.config.excludeKeywords,
-    locationKeywords: Array.isArray(next.locationKeywords) ? next.locationKeywords : state.config.locationKeywords,
     mutedCompanies: Array.isArray(next.mutedCompanies) ? next.mutedCompanies : state.config.mutedCompanies,
-    enableLinkedInGuest:
-      typeof next.enableLinkedInGuest === 'boolean' ? next.enableLinkedInGuest : state.config.enableLinkedInGuest,
-    linkedInLocation:
-      typeof next.linkedInLocation === 'string' && next.linkedInLocation.trim()
-        ? next.linkedInLocation.trim()
-        : state.config.linkedInLocation,
-    enableRemotive: typeof next.enableRemotive === 'boolean' ? next.enableRemotive : state.config.enableRemotive,
-    enableArbeitnow: typeof next.enableArbeitnow === 'boolean' ? next.enableArbeitnow : state.config.enableArbeitnow,
-    greenhouseBoards: Array.isArray(next.greenhouseBoards) ? next.greenhouseBoards : state.config.greenhouseBoards,
-    leverBoards: Array.isArray(next.leverBoards) ? next.leverBoards : state.config.leverBoards,
-    ashbyBoards: Array.isArray(next.ashbyBoards) ? next.ashbyBoards : state.config.ashbyBoards,
-    rssFeeds: Array.isArray(next.rssFeeds) ? next.rssFeeds : state.config.rssFeeds,
-    adzuna: next.adzuna ? { ...state.config.adzuna, ...next.adzuna } : state.config.adzuna,
-    serpapi: next.serpapi ? { ...state.config.serpapi, ...next.serpapi } : state.config.serpapi
+    rssFeeds: Array.isArray(next.rssFeeds) ? next.rssFeeds : state.config.rssFeeds
   };
   saveState(state);
   scheduleNextPoll();
