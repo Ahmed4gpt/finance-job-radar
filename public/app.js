@@ -68,14 +68,29 @@ function renderJobs(data) {
   const sources = Object.entries(stats.sourceStatus || {});
   const linkedIn = stats.sourceStatus?.['linkedin-riyadh'];
   const cooldown = String(linkedIn?.error || '').match(/cooling down (\d+m)/i)?.[1];
-  const scanStatus = cooldown ? 'Rate limited · ' + cooldown : linkedIn?.skipped ? 'Waiting for scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
+  const scanStatus = linkedIn?.paused ? 'Monitoring paused' : cooldown ? 'Rate limited · ' + cooldown : linkedIn?.skipped ? 'Waiting for scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
   const rss = sources.filter(([key]) => key.startsWith('rss:'));
   const rssErrors = rss.filter(([,value]) => !value.ok).length;
   $('statusLine').textContent = `Every ${pollIntervalSeconds}s · Last ${timeAgo(stats.lastCheckAt)} · ${subscriptionCount} device(s)`;
   $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
-  $('sourceDetails').textContent = sources.map(([key,value],i) => {
+  const health = stats.scanHealth || {};
+  const sync = data.storageSync || {};
+  const ping = stats.renderPing || {};
+  const storageLabel = sync.mode === 'local' ? 'Local only' : sync.error ? 'Gist error' : sync.pending ? 'Gist syncing' : sync.lastWriteAt ? 'Gist saved' : sync.ready ? 'Gist loaded' : 'Gist unverified';
+  $('monitorSummary').textContent = (health.paused ? 'Scan paused' : health.stale ? '⚠ Scan delayed' : 'Last success: ' + timeAgo(health.lastSuccessAt)) + ' · ' + storageLabel;
+  $('pingSummary').textContent = 'Last Render ping: ' + timeAgo(ping.lastPingAt) + (ping.lastPingSource ? ' (' + ping.lastPingSource + ')' : '');
+  $('sourceDetails').textContent = [
+    'Last successful scan: ' + (health.lastSuccessAt || 'Never'),
+    'Last actual scan attempt: ' + (health.lastAttemptAt || 'Never'),
+    'Last scan error: ' + (health.lastError || 'None recorded'),
+    'Last Gist read: ' + (sync.lastReadAt || 'Never'),
+    'Last Gist write: ' + (sync.lastWriteAt || 'Never'),
+    'Gist status: ' + storageLabel,
+    'Last Render ping: ' + (ping.lastPingAt || 'Never'),
+    'Last identified cron-job.org ping: ' + (ping.lastCronPingAt || 'Never')
+  ].join('\n') + '\n' + sources.map(([key,value],i) => {
     const name = key === 'linkedin-riyadh' ? 'LinkedIn Riyadh' : 'RSS feed ' + (rss.findIndex(([k])=>k===key)+1);
-    return name + ': ' + (value.skipped ? 'Waiting for scan' : value.ok ? value.count + ' found' : String(value.error || 'Unavailable').replace(/https?:\/\/\S+/g,'[URL]').slice(0,160)) + (value.rejected ? ' · ' + Object.entries(value.rejected).map(([reason,count])=>reason+' '+count).join(', ') : '');
+    return name + ': ' + (value.paused ? 'Paused' : value.skipped ? 'Waiting for scan' : value.ok ? value.count + ' found' : String(value.error || 'Unavailable').replace(/https?:\/\/\S+/g,'[URL]').slice(0,160)) + (value.rejected ? ' · ' + Object.entries(value.rejected).map(([reason,count])=>reason+' '+count).join(', ') : '');
   }).join('\n');
 
   const filtered =

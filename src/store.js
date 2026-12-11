@@ -125,14 +125,17 @@ export async function initStore() {
       const merged = mergeWithDefaults(JSON.parse(content));
       writeLocalState(merged);
       gistReady = true;
+      syncStatus.lastReadAt = new Date().toISOString();
       console.log('Loaded state from GitHub Gist.');
       return merged;
     }
     await pushToGist(local, gist);
     gistReady = true;
+    syncStatus.lastReadAt = new Date().toISOString();
     console.log('Initialized GitHub Gist with initial state.');
     return local;
   } catch (err) {
+    syncStatus.error = err.message;
     console.error('Gist load failed, using local state:', err.message);
     return local;
   }
@@ -158,6 +161,11 @@ function writeLocalState(trimmed) {
 let gistSyncTimer = null;
 let gistReady = false;
 let pendingGistState = null;
+let gistWriting = false;
+let syncStatus = {lastReadAt:null,lastWriteAt:null,error:null};
+export function getPersistenceStatus() {
+  return {...syncStatus, mode:getGistConfig() ? 'gist' : 'local', ready:gistReady, pending:Boolean(pendingGistState || gistWriting || gistSyncTimer)};
+}
 
 async function pushToGist(trimmed, gist) {
   const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gist.gistId)}`, {
@@ -177,6 +185,9 @@ async function pushToGist(trimmed, gist) {
     })
   });
   if (!res.ok) throw new Error(`GitHub Gist PATCH HTTP ${res.status}`);
+  syncStatus.lastWriteAt = new Date().toISOString();
+  syncStatus.error = null;
+  console.log('Gist state saved successfully.');
 }
 
 export function saveState(state) {
@@ -186,16 +197,26 @@ export function saveState(state) {
   const gist = getGistConfig();
   if (!gist || !gistReady) return;
 
-  pendingGistState = trimmed;
-  if (gistSyncTimer) return;
+  pendingGistState = JSON.parse(JSON.stringify(trimmed));
+  scheduleGistWrite(gist);
+}
+function scheduleGistWrite(gist, delay = 1500) {
+  if (gistSyncTimer || gistWriting || !pendingGistState) return;
   gistSyncTimer = setTimeout(async () => {
+    gistSyncTimer = null;
+    gistWriting = true;
     const latest = pendingGistState;
     pendingGistState = null;
-    gistSyncTimer = null;
-    try {
-      await pushToGist(latest, gist);
-    } catch (err) {
+    let retryDelay = 1500;
+    try { await pushToGist(latest, gist); }
+    catch (err) {
+      syncStatus.error = err.message;
       console.error('Gist save failed:', err.message);
+      pendingGistState ||= latest;
+      retryDelay = 60000;
+    } finally {
+      gistWriting = false;
+      scheduleGistWrite(gist, retryDelay);
     }
-  }, 1500);
+  }, delay);
 }

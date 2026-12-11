@@ -4,7 +4,8 @@ import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
 import { jobKey, companyMatches, restoreHistory } from './src/history.js';
 import { collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
-import { initStore, isGistPersistenceEnabled, loadState, saveState } from './src/store.js';
+import { scanHealth, warningDue, classifyPing } from './src/monitor.js';
+import { initStore, isGistPersistenceEnabled, loadState, saveState, getPersistenceStatus } from './src/store.js';
 
 const PORT = Number(process.env.PORT || 3456);
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:alerts@example.com';
@@ -14,6 +15,19 @@ webpush.setVapidDetails(VAPID_SUBJECT, state.vapidKeys.publicKey, state.vapidKey
 
 const app = express();
 app.use(express.json({ limit: '512kb' }));
+app.use((req,res,next) => {
+  const kind = classifyPing(req.method, req.path, req.get('user-agent'));
+  if (kind) {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 400) {
+        const now = new Date().toISOString();
+        state.stats.renderPing = {...state.stats.renderPing, lastPingAt:now, lastPingSource:kind};
+        if (kind === 'cron') state.stats.renderPing.lastCronPingAt = now;
+      }
+    });
+  }
+  next();
+});
 app.use(express.static(path.resolve(process.cwd(), 'public')));
 
 let isChecking = false;
@@ -102,7 +116,11 @@ export async function runCheck({ notify = true } = {}) {
     const appliedJobs = uniqueJobs.filter((j) => j.status === 'applied');
     const nonAppliedJobs = uniqueJobs.filter((j) => j.status !== 'applied').slice(0, 250);
     state.jobs = [...appliedJobs, ...nonAppliedJobs];
+    const previousHealth = state.stats.scanHealth || {};
+    const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
     state.stats = {
+      ...state.stats,
+      scanHealth: health,
       lastCheckAt: new Date().toISOString(),
       checksCount: (state.stats.checksCount || 0) + 1,
       lastNewCount: newlyMatched.length,
@@ -129,8 +147,15 @@ export async function runCheck({ notify = true } = {}) {
       }
     }
 
+    if (notify && warningDue(health)) {
+      const result = await sendPushToAll({title:'Finance Radar: scan delayed',body:'No successful LinkedIn scan for at least 20 minutes. Open Radar to check status.',url:'/',tag:'scan-health'});
+      if (result.sent) health.warningSentAt = new Date().toISOString();
+    } else if (notify && previousHealth.warningSentAt && !health.stale && !health.paused) {
+      const result = await sendPushToAll({title:'Finance Radar: scans recovered',body:'LinkedIn job discovery is responding again.',url:'/',tag:'scan-health'});
+      if (result.sent) health.warningSentAt = null;
+    }
     const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
-    if (due) await updateApplicantCount(due, false);
+    if (due && !health.stale && !health.paused) await updateApplicantCount(due, false);
     saveState(state);
     return {
       skipped: false,
@@ -165,6 +190,7 @@ app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
     persistence: isGistPersistenceEnabled() ? 'gist' : 'local',
+    storageSync: getPersistenceStatus(),
     pollIntervalSeconds: state.config.pollIntervalSeconds,
     subscriptionCount: state.subscriptions.length,
     jobsCount: state.jobs.length,
@@ -175,6 +201,7 @@ app.get('/api/status', (_req, res) => {
 app.get('/api/jobs', (_req, res) => {
   res.json({
     jobs: state.jobs,
+    storageSync: getPersistenceStatus(),
     mutedCompanies: state.config.mutedCompanies || [],
     stats: state.stats,
     pollIntervalSeconds: state.config.pollIntervalSeconds,

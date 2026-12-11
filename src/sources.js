@@ -4,6 +4,9 @@ let linkedInNextCheck = 0;
 let linkedInFailures = 0;
 let lastLinkedInRequest = 0;
 let countInFlight = false;
+let searchInFlight = false;
+let lastSearchSuccessAt = null;
+import { countWindowOpen } from './monitor.js';
 
 import { DEFAULT_INCLUDE_KEYWORDS, normalizeJobTitles } from './matcher.js';
 
@@ -56,16 +59,16 @@ async function fetchText(url) {
 }
 
 async function fetchLinkedInRiyadh(config) {
+  const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
+  if (!phrases.length) return {paused:true};
   if (Date.now() < linkedInBackoffUntil) {
     const mins = Math.ceil((linkedInBackoffUntil - Date.now()) / 60000);
-    throw new Error(`Rate-limited (cooling down ${mins}m)`);
+    return {cooldown:true,error:`Rate-limited (cooling down ${mins}m)`};
   }
 
-  if (Date.now() < linkedInNextCheck || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
+  if (Date.now() < linkedInNextCheck || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   linkedInNextCheck = Date.now() + 5 * 60 * 1000;
   const location = 'Riyadh, Saudi Arabia';
-  const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
-  if (!phrases.length) return [];
   // One Boolean query reduces request volume; the local matcher validates titles.
   const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
   const jobs = [];
@@ -76,6 +79,7 @@ async function fetchLinkedInRiyadh(config) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
+      searchInFlight = true;
       lastLinkedInRequest = Date.now();
       const res = await fetch(url, {
         signal: controller.signal,
@@ -96,6 +100,7 @@ async function fetchLinkedInRiyadh(config) {
 
       linkedInFailures = 0;
       const html = await res.text();
+      if (/<(?:html|form)\b/i.test(html) && !/base-search-card__title/i.test(html)) throw new Error('Unexpected LinkedIn page; scan not verified');
       const cards = html.match(/<li[\s\S]*?<\/li>/gi) || [];
       for (const card of cards) {
         const hrefMatch = card.match(/href=["'](https:\/\/[^"']*linkedin\.com\/jobs\/view\/[^"'?]+)[^"']*["']/i);
@@ -118,9 +123,11 @@ async function fetchLinkedInRiyadh(config) {
         });
       }
     } finally {
+      searchInFlight = false;
       clearTimeout(timer);
     }
   }
+  lastSearchSuccessAt = new Date().toISOString();
   return jobs;
 }
 
@@ -169,6 +176,8 @@ export async function collectJobsFromSources(config) {
   results.forEach((res, idx) => {
     const key = tasks[idx].key;
     if (res.status === 'fulfilled') {
+      if (res.value?.paused) { sourceStatus[key] = {ok:true,paused:true,skipped:true}; return; }
+      if (res.value?.cooldown) { sourceStatus[key] = {ok:false,cooldown:true,error:res.value.error}; return; }
       if (res.value === null) { sourceStatus[key] = { ok: true, skipped: true, count: 0 }; return; }
       sourceStatus[key] = { ok: true, count: res.value.length, updatedAt: new Date().toISOString() };
       sourceBatches.push({ sourceKey: key, jobs: res.value });
@@ -193,7 +202,8 @@ export function parseApplicantCount(html) {
 
 export async function fetchApplicantCount(job) {
   const id = String(job.url || '').match(/linkedin\.com\/jobs\/view\/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)/i)?.[1];
-  if (!id || countInFlight || Date.now() < linkedInBackoffUntil || Date.now() - lastLinkedInRequest < 60000) return { status: 'waiting' };
+  if (!id) return {status:'unavailable'};
+  if (!countWindowOpen({now:Date.now(),lastRequest:lastLinkedInRequest,nextScan:linkedInNextCheck,backoffUntil:linkedInBackoffUntil,busy:countInFlight || searchInFlight,lastSuccessAt:lastSearchSuccessAt})) return { status: 'waiting' };
   countInFlight = true;
   lastLinkedInRequest = Date.now();
   const controller = new AbortController();
