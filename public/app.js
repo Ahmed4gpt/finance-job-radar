@@ -65,10 +65,18 @@ function renderJobs(data) {
   $('countHidden').textContent = String(hiddenJobs.length);
   $('jobCount').textContent = String(newJobs.length);
 
-  const sourceNote = Object.entries(stats.sourceStatus || {})
-    .map(([k, v]) => (v.skipped ? `${k}: waiting for next scan` : v.ok ? `${k}: ${v.count}${v.rejected ? ' (rejected: ' + Object.entries(v.rejected).map(([reason, count]) => `${reason} ${count}`).join(', ') + ')' : ''}` : `${k}: ${v.error}`))
-    .join(' | ');
-  $('statusLine').textContent = `Every ${pollIntervalSeconds}s • Last ${timeAgo(stats.lastCheckAt)} • ${subscriptionCount} device(s)${sourceNote ? ` • ${sourceNote}` : ''}`;
+  const sources = Object.entries(stats.sourceStatus || {});
+  const linkedIn = stats.sourceStatus?.['linkedin-riyadh'];
+  const cooldown = String(linkedIn?.error || '').match(/cooling down (\d+m)/i)?.[1];
+  const scanStatus = cooldown ? 'Rate limited · ' + cooldown : linkedIn?.skipped ? 'Waiting for scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
+  const rss = sources.filter(([key]) => key.startsWith('rss:'));
+  const rssErrors = rss.filter(([,value]) => !value.ok).length;
+  $('statusLine').textContent = `Every ${pollIntervalSeconds}s · Last ${timeAgo(stats.lastCheckAt)} · ${subscriptionCount} device(s)`;
+  $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
+  $('sourceDetails').textContent = sources.map(([key,value],i) => {
+    const name = key === 'linkedin-riyadh' ? 'LinkedIn Riyadh' : 'RSS feed ' + (rss.findIndex(([k])=>k===key)+1);
+    return name + ': ' + (value.skipped ? 'Waiting for scan' : value.ok ? value.count + ' found' : String(value.error || 'Unavailable').replace(/https?:\/\/\S+/g,'[URL]').slice(0,160)) + (value.rejected ? ' · ' + Object.entries(value.rejected).map(([reason,count])=>reason+' '+count).join(', ') : '');
+  }).join('\n');
 
   const filtered =
     currentFilter === 'applied' ? appliedJobs : currentFilter === 'hidden' ? hiddenJobs : newJobs;

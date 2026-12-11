@@ -310,3 +310,12 @@ textarea {
 .hidden {
   display: none !important;
 }
+
+/* Keep the header inside narrow mobile viewports regardless of source status. */
+.top-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; }
+.header-copy { min-width: 0; overflow-wrap: anywhere; }
+#statusLine, #sourceSummary { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+#checkNowBtn { width: 82px; min-width: 82px; min-height: 44px; padding: 9px 6px; white-space: normal; justify-self: end; }
+.source-details { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+.job-actions, .section-head { flex-wrap: wrap; }
+.job-card, .form-stack, .app-shell { min-width: 0; overflow-wrap: anywhere; }

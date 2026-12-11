@@ -10,14 +10,15 @@
     <title>Finance Radar — Riyadh</title>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/styles.css?v=3" />
   </head>
   <body>
     <div class="app-shell">
       <header class="top-bar">
-        <div>
+        <div class="header-copy">
           <h1>Finance Radar</h1>
-          <p id="statusLine" class="muted">LinkedIn • Riyadh • Connecting...</p>
+          <p id="statusLine" class="muted">Connecting...</p>
+          <p id="sourceSummary" class="muted small" aria-live="polite"></p>
         </div>
         <button id="checkNowBtn" class="btn btn-secondary">Check Now</button>
       </header>
@@ -59,6 +60,7 @@
       <main id="settingsView" class="hidden">
         <form id="settingsForm" class="card form-stack">
           <h2>Riyadh LinkedIn Radar</h2>
+          <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
           <div class="sub-box small muted">
             <div><strong>Source:</strong> LinkedIn Only (Riyadh, Saudi Arabia)</div>
             <div><strong>Roles:</strong> Finance Manager, Director, FBP, Head of Finance, Controller &amp; CFO</div>
@@ -101,6 +103,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js" type="module"></script>
+    <script src="/app.js?v=3" type="module"></script>
   </body>
 </html>
