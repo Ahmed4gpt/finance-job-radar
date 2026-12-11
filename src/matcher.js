@@ -32,6 +32,18 @@ export const DEFAULT_INCLUDE_KEYWORDS = [
   'cfo'
 ];
 
+// Normalize settings without silently restoring removed titles.
+export function normalizeJobTitles(values) {
+  if (!Array.isArray(values)) return [];
+  const unique = new Map();
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const title = value.trim().replace(/\s+/g, ' ');
+    if (title && title.length <= 150 && !unique.has(title.toLowerCase())) unique.set(title.toLowerCase(), title);
+  }
+  return [...unique.values()];
+}
+
 export const DEFAULT_EXCLUDE_KEYWORDS = [
   'fp&a',
   'fp & a',
@@ -86,7 +98,7 @@ export function matchJob(job, config) {
     return { matched: false, reason: `muted-company:${company}` };
   }
 
-  const includes = config.includeKeywords?.length
+  const includes = Array.isArray(config.includeKeywords)
     ? config.includeKeywords
     : DEFAULT_INCLUDE_KEYWORDS;
 

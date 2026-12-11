@@ -64,3 +64,12 @@ test('Kudu finance director and Riyadh location variants', () => {
   assert.equal(matchJob({ title: 'Finance Director', location: 'Jeddah, Saudi Arabia' }, cfg).matched, false);
   assert.equal(matchJob({ title: 'Finance Director - FP&A', location: 'Riyadh' }, cfg).matched, false);
 });
+
+
+test('editable title list replaces default titles, supports Arabic, and can be empty', () => {
+  const cfg = {includeKeywords:['Treasury Director','مدير مالي'],locationKeywords:['riyadh','الرياض']};
+  assert.equal(matchJob({title:'Senior Treasury Director',location:'Riyadh'},cfg).matched,true);
+  assert.equal(matchJob({title:'Finance Manager',location:'Riyadh'},cfg).matched,false);
+  assert.equal(matchJob({title:'مدير مالي',location:'الرياض'},cfg).matched,true);
+  assert.equal(matchJob({title:'Finance Manager',location:'Riyadh'},{...cfg,includeKeywords:[]}).matched,false);
+});

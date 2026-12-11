@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import webpush from 'web-push';
 import { linkedInSearchKeyword } from './sources.js';
-import { DEFAULT_EXCLUDE_KEYWORDS, DEFAULT_INCLUDE_KEYWORDS } from './matcher.js';
+import { DEFAULT_EXCLUDE_KEYWORDS, DEFAULT_INCLUDE_KEYWORDS, normalizeJobTitles } from './matcher.js';
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
 const STATE_PATH = path.join(DATA_DIR, 'state.json');
@@ -47,6 +47,7 @@ export function createDefaultState() {
       rssFeeds: [],
       linkedInSearchUrls: []
     },
+    jobTitlesVersion: 1,
     matcherVersion: 2,
     seenIds: [],
     seededSources: [],
@@ -70,12 +71,17 @@ function mergeWithDefaults(parsed) {
     config: {
       pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
       ...STATIC_RIYADH_CONFIG,
+      // First migration retains the expanded finance roles even if an older Gist contains the original defaults.
+      includeKeywords: parsed?.jobTitlesVersion === 1
+        ? normalizeJobTitles(parsed?.config?.includeKeywords ?? DEFAULT_INCLUDE_KEYWORDS)
+        : normalizeJobTitles([...DEFAULT_INCLUDE_KEYWORDS, ...(Array.isArray(parsed?.config?.includeKeywords) ? parsed.config.includeKeywords : []), ...(Array.isArray(parsed?.config?.linkedInSearchUrls) ? parsed.config.linkedInSearchUrls.map(linkedInSearchKeyword) : []), ...(Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds.map(linkedInSearchKeyword) : [])]),
       mutedCompanies: Array.isArray(parsed?.config?.mutedCompanies) ? parsed.config.mutedCompanies : [],
       rssFeeds: (Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds : []).filter(u => !linkedInSearchKeyword(u)),
       linkedInSearchUrls: [...new Set([...(Array.isArray(parsed?.config?.linkedInSearchUrls) ? parsed.config.linkedInSearchUrls : []), ...(Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds.filter(linkedInSearchKeyword) : [])])]
     },
     // Re-evaluate previously rejected IDs once; keep every retained job and its status.
     seenIds: parsed?.matcherVersion === 2 ? (parsed.seenIds || []) : (parsed?.jobs || []).map(j => j.id),
+    jobTitlesVersion: 1,
     matcherVersion: 2,
     stats: { ...defaults.stats, ...(parsed?.stats || {}) }
   };

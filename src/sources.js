@@ -5,7 +5,7 @@ let linkedInFailures = 0;
 let lastLinkedInRequest = 0;
 let countInFlight = false;
 
-export const DEFAULT_LINKEDIN_QUERIES = ['Finance Manager', 'Finance Director', 'Finance Business Partner', 'Finance Leader', 'Head of Finance', 'Financial Controller', 'Chief Financial Officer'];
+import { DEFAULT_INCLUDE_KEYWORDS, normalizeJobTitles } from './matcher.js';
 
 export function linkedInSearchKeyword(value) {
   try {
@@ -64,8 +64,8 @@ async function fetchLinkedInRiyadh(config) {
   if (Date.now() < linkedInNextCheck || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   linkedInNextCheck = Date.now() + 5 * 60 * 1000;
   const location = 'Riyadh, Saudi Arabia';
-  const custom = (config.linkedInSearchUrls || []).map(linkedInSearchKeyword).filter(Boolean);
-  const phrases = [...new Set([...DEFAULT_LINKEDIN_QUERIES, ...custom].map(s => s.toLowerCase()))];
+  const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
+  if (!phrases.length) return [];
   // One Boolean query reduces request volume; the local matcher validates titles.
   const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
   const jobs = [];

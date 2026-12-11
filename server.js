@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import webpush from 'web-push';
-import { matchJob } from './src/matcher.js';
+import { matchJob, normalizeJobTitles } from './src/matcher.js';
 import { jobKey, companyMatches, restoreHistory } from './src/history.js';
 import { collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState } from './src/store.js';
@@ -302,8 +302,10 @@ app.get('/api/config', (_req, res) => {
 
 app.put('/api/config', async (req, res) => {
   const next = req.body || {};
+  if (next.includeKeywords !== undefined && (!Array.isArray(next.includeKeywords) || next.includeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each job title must be a line of up to 150 characters.'});
   state.config = {
     ...state.config,
+    includeKeywords: Array.isArray(next.includeKeywords) ? normalizeJobTitles(next.includeKeywords) : state.config.includeKeywords,
     pollIntervalSeconds: Math.max(15, Number(next.pollIntervalSeconds || state.config.pollIntervalSeconds || 30)),
     mutedCompanies: Array.isArray(next.mutedCompanies) ? next.mutedCompanies : state.config.mutedCompanies,
     rssFeeds: Array.isArray(next.rssFeeds) ? next.rssFeeds.filter(u => typeof u === 'string' && !linkedInSearchKeyword(u)) : state.config.rssFeeds,
