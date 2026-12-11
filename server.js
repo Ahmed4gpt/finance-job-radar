@@ -4,7 +4,7 @@ import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
 import { jobKey, companyMatches, restoreHistory } from './src/history.js';
 import { collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
-import { scanHealth, warningDue, classifyPing } from './src/monitor.js';
+import { scanHealth, appendScanLog, classifyPing } from './src/monitor.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState, getPersistenceStatus } from './src/store.js';
 
 const PORT = Number(process.env.PORT || 3456);
@@ -131,6 +131,7 @@ export async function runCheck({ notify = true } = {}) {
     state.stats = {
       ...state.stats,
       scanHealth: health,
+      scanLog: appendScanLog(state.stats.scanLog, previousHealth, health, sourceStatus['linkedin-riyadh']),
       lastCheckAt: new Date().toISOString(),
       checksCount: (state.stats.checksCount || 0) + 1,
       lastNewCount: newlyMatched.length,
@@ -157,13 +158,6 @@ export async function runCheck({ notify = true } = {}) {
       }
     }
 
-    if (notify && warningDue(health)) {
-      const result = await sendPushToAll({title:'Finance Radar: scan delayed',body:'No successful LinkedIn scan for at least 20 minutes. Open Radar to check status.',url:'/',tag:'scan-health'});
-      if (result.sent) health.warningSentAt = new Date().toISOString();
-    } else if (notify && previousHealth.warningSentAt && !health.stale && !health.paused) {
-      const result = await sendPushToAll({title:'Finance Radar: scans recovered',body:'LinkedIn job discovery is responding again.',url:'/',tag:'scan-health'});
-      if (result.sent) health.warningSentAt = null;
-    }
     const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
     if (due && !health.stale && !health.paused) await updateApplicantCount(due, false);
     saveState(state);

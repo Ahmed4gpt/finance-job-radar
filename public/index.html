@@ -62,8 +62,9 @@
       <main id="settingsView" class="hidden">
         <form id="settingsForm" class="card form-stack">
           <h2>Riyadh LinkedIn Radar</h2>
-          <p class="muted small">Settings version 7 · Editable exclusions</p>
+          <p class="muted small">Settings version 10 · Silent scan log</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
+          <details class="sub-box small muted"><summary>Scan history log</summary><p class="small muted">Silent diagnostic history · latest 200 events. No push alerts for scan issues.</p><div id="scanLog" class="source-details" style="white-space:pre-wrap;max-height:420px;overflow:auto">Connecting...</div></details>
           <div class="sub-box small muted">
             <div><strong>Source:</strong> LinkedIn Only (Riyadh, Saudi Arabia)</div>
             <div><strong>Roles:</strong> Your saved job titles below</div>
@@ -144,6 +145,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=9" type="module"></script>
+    <script src="/app.js?v=10" type="module"></script>
   </body>
 </html>

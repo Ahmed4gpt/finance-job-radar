@@ -77,7 +77,8 @@ function renderJobs(data) {
   const sync = data.storageSync || {};
   const ping = stats.renderPing || {};
   const storageLabel = sync.mode === 'local' ? 'Local only' : sync.error ? 'Gist error' : sync.pending ? 'Gist syncing' : sync.lastWriteAt ? 'Gist saved' : sync.ready ? 'Gist loaded' : 'Gist unverified';
-  $('monitorSummary').textContent = (health.paused ? 'Scan paused' : health.stale ? '⚠ Scan delayed' : 'Last success: ' + timeAgo(health.lastSuccessAt)) + ' · ' + storageLabel;
+  $('monitorSummary').textContent = (health.paused ? 'Scan paused' : 'Last success: ' + timeAgo(health.lastSuccessAt)) + ' · ' + storageLabel;
+  $('scanLog').textContent = (stats.scanLog || []).map(e => new Date(e.at).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}) + ' · ' + String(e.type).toUpperCase() + '\n' + e.message).join('\n\n') || 'No diagnostic events recorded yet.';
   $('pingSummary').textContent = 'Last Render ping: ' + timeAgo(ping.lastPingAt) + (ping.lastPingSource ? ' (' + ping.lastPingSource + ')' : '');
   $('sourceDetails').textContent = [
     'Last successful scan: ' + (health.lastSuccessAt || 'Never'),
