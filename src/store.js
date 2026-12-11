@@ -93,6 +93,7 @@ export function loadState() {
     return mergeWithDefaults(JSON.parse(raw));
   } catch {
     const fresh = createDefaultState();
+    try { fs.copyFileSync(STATE_PATH, STATE_PATH + '.corrupt-' + Date.now()); } catch {}
     writeLocalState(fresh);
     return fresh;
   }
@@ -117,10 +118,12 @@ export async function initStore() {
     if (content) {
       const merged = mergeWithDefaults(JSON.parse(content));
       writeLocalState(merged);
+      gistReady = true;
       console.log('Loaded state from GitHub Gist.');
       return merged;
     }
     await pushToGist(local, gist);
+    gistReady = true;
     console.log('Initialized GitHub Gist with initial state.');
     return local;
   } catch (err) {
@@ -147,6 +150,7 @@ function writeLocalState(trimmed) {
 }
 
 let gistSyncTimer = null;
+let gistReady = false;
 let pendingGistState = null;
 
 async function pushToGist(trimmed, gist) {
@@ -174,7 +178,7 @@ export function saveState(state) {
   writeLocalState(trimmed);
 
   const gist = getGistConfig();
-  if (!gist) return;
+  if (!gist || !gistReady) return;
 
   pendingGistState = trimmed;
   if (gistSyncTimer) return;

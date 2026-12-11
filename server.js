@@ -2,7 +2,8 @@ import express from 'express';
 import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob } from './src/matcher.js';
-import { collectJobsFromSources, linkedInSearchKeyword } from './src/sources.js';
+import { jobKey, companyMatches, restoreHistory } from './src/history.js';
+import { collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState } from './src/store.js';
 
 const PORT = Number(process.env.PORT || 3456);
@@ -51,13 +52,14 @@ export async function runCheck({ notify = true } = {}) {
   try {
     const { sourceStatus, sourceBatches } = await collectJobsFromSources(state.config);
     const seenSet = new Set(state.seenIds);
+    const existingKeys = new Set(state.jobs.map(jobKey));
     const seededSet = new Set(state.seededSources);
     const newlyMatched = [];
 
     for (const batch of sourceBatches) {
       const isFirstSeed = !seededSet.has(batch.sourceKey);
       for (const job of batch.jobs) {
-        if (!job.id || seenSet.has(job.id)) continue;
+        if (!job.id || seenSet.has(job.id) || existingKeys.has(jobKey(job))) continue;
         const res = matchJob(job, state.config);
         if (!res.matched) {
           const status = sourceStatus[batch.sourceKey];
@@ -76,6 +78,7 @@ export async function runCheck({ notify = true } = {}) {
           foundAt: new Date().toISOString()
         };
         state.jobs.unshift(entry);
+        existingKeys.add(jobKey(entry));
         // Only push-alert for jobs discovered after a source's initial baseline seed
         if (!isFirstSeed) {
           newlyMatched.push(entry);
@@ -126,6 +129,8 @@ export async function runCheck({ notify = true } = {}) {
       }
     }
 
+    const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
+    if (due) await updateApplicantCount(due, false);
     saveState(state);
     return {
       skipped: false,
@@ -177,8 +182,23 @@ app.get('/api/jobs', (_req, res) => {
   });
 });
 
-app.patch('/api/jobs/:id', (req, res) => {
-  const id = decodeURIComponent(req.params.id);
+async function updateApplicantCount(job, atApply) {
+  const result = await fetchApplicantCount(job);
+  job.applicantCountStatus = result.status;
+  if (result.status !== 'waiting') job.applicantCountAttemptAt = new Date().toISOString();
+  if (result.status === 'available') {
+    job.applicantCountCurrent = result.label;
+    job.applicantCountCheckedAt = result.checkedAt;
+    if (atApply && job.status === 'applied') {
+      job.applicantCountAtApply = result.label;
+      job.applicantCountAtApplyCheckedAt = result.checkedAt;
+    }
+  }
+  return result;
+}
+
+app.patch('/api/jobs/:id', async (req, res) => {
+  const id = req.params.id;
   const { status } = req.body || {};
   if (!['new', 'applied', 'hidden'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
@@ -187,9 +207,17 @@ app.patch('/api/jobs/:id', (req, res) => {
   if (!job) {
     return res.status(404).json({ error: 'Job not found' });
   }
+  const wasApplied = job.status === 'applied';
   job.status = status;
   job.updatedAt = new Date().toISOString();
-  if (status === 'applied') job.appliedAt = job.updatedAt;
+  if (status === 'applied' && !wasApplied) {
+    job.appliedAt = job.updatedAt;
+    job.appliedAtApproximate = false;
+    job.applicantCountAtApply = null;
+    job.applicantCountAtApplyCheckedAt = null;
+    saveState(state);
+    await updateApplicantCount(job, true);
+  }
   saveState(state);
   res.json({ ok: true, job });
 });
@@ -204,13 +232,28 @@ app.post('/api/mute-company', (req, res) => {
   }
   const target = company.toLowerCase();
   for (const j of state.jobs) {
-    if ((j.company || '').toLowerCase() === target && j.status !== 'applied') {
+    if (companyMatches(j.company, target) && j.status !== 'applied') {
       j.status = 'hidden';
       j.updatedAt = new Date().toISOString();
     }
   }
   saveState(state);
   res.json({ ok: true, mutedCompanies: state.config.mutedCompanies });
+});
+
+app.post('/api/history/restore', (req, res) => {
+  if (!Array.isArray(req.body?.jobs)) return res.status(400).json({error:'Jobs array required'});
+  const restored = restoreHistory(state, req.body.jobs);
+  if (restored) saveState(state);
+  res.json({ok:true, restored});
+});
+
+app.post('/api/jobs/:id/applicant-count', async (req,res) => {
+  const job = state.jobs.find(j => j.id === req.params.id);
+  if (!job) return res.status(404).json({error:'Job not found'});
+  const result = await updateApplicantCount(job, false);
+  saveState(state);
+  res.json({ok:true, ...result});
 });
 
 app.get('/api/vapid-public-key', (_req, res) => {

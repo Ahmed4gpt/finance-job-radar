@@ -2,6 +2,8 @@ const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
 let linkedInFailures = 0;
+let lastLinkedInRequest = 0;
+let countInFlight = false;
 
 export const DEFAULT_LINKEDIN_QUERIES = ['Finance Manager', 'Finance Director', 'Finance Business Partner', 'Finance Leader', 'Head of Finance', 'Financial Controller', 'Chief Financial Officer'];
 
@@ -59,7 +61,7 @@ async function fetchLinkedInRiyadh(config) {
     throw new Error(`Rate-limited (cooling down ${mins}m)`);
   }
 
-  if (Date.now() < linkedInNextCheck) return null;
+  if (Date.now() < linkedInNextCheck || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   linkedInNextCheck = Date.now() + 5 * 60 * 1000;
   const location = 'Riyadh, Saudi Arabia';
   const custom = (config.linkedInSearchUrls || []).map(linkedInSearchKeyword).filter(Boolean);
@@ -74,6 +76,7 @@ async function fetchLinkedInRiyadh(config) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
+      lastLinkedInRequest = Date.now();
       const res = await fetch(url, {
         signal: controller.signal,
         headers: {
@@ -179,4 +182,34 @@ export async function collectJobsFromSources(config) {
   });
 
   return { sourceStatus, sourceBatches };
+}
+
+export function parseApplicantCount(html) {
+  const match = String(html).match(/<(?:span|div)[^>]*class=["'][^"']*num-applicants__caption[^"']*["'][^>]*>([\s\S]*?)<\/(?:span|div)>/i);
+  if (!match) return null;
+  const label = stripTags(match[1]);
+  return /\d/.test(label) && /applicant|applied|apply/i.test(label) ? label.slice(0,100) : null;
+}
+
+export async function fetchApplicantCount(job) {
+  const id = String(job.url || '').match(/linkedin\.com\/jobs\/view\/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)/i)?.[1];
+  if (!id || countInFlight || Date.now() < linkedInBackoffUntil || Date.now() - lastLinkedInRequest < 60000) return { status: 'waiting' };
+  countInFlight = true;
+  lastLinkedInRequest = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch('https://www.linkedin.com/jobs/view/' + id + '/', {signal: controller.signal, headers: {'Accept-Language':'en-US,en;q=0.9'}});
+    if ([429,999].includes(res.status)) {
+      linkedInFailures++;
+      const retry = res.headers.get('retry-after');
+      const delay = Math.max(/^\d+$/.test(retry || '') ? Number(retry)*1000 : Math.max(0, Date.parse(retry || '') - Date.now()) || 0, Math.min(3600000,600000 * 2 ** Math.min(linkedInFailures-1,3)));
+      linkedInBackoffUntil = Date.now()+delay;
+      return {status:'rate-limited'};
+    }
+    if (!res.ok) return {status:'unavailable'};
+    const label = parseApplicantCount(await res.text());
+    return label ? {status:'available', label, checkedAt:new Date().toISOString()} : {status:'unavailable'};
+  } catch { return {status:'unavailable'}; }
+  finally { clearTimeout(timer); countInFlight=false; }
 }

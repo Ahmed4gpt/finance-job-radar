@@ -38,6 +38,21 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const HISTORY_KEY = 'finance-radar-history-v1';
+function readHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; } }
+function backupHistory(jobs) {
+  try {
+    const map = new Map(readHistory().map(j => [j.id,j]));
+    for (const j of jobs) { if (['applied','hidden'].includes(j.status)) map.set(j.id,j); else map.delete(j.id); }
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([...map.values()]));
+  } catch {}
+}
+async function restoreHistoryRecords(jobs) {
+  const res = await fetch('/api/history/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobs})});
+  if (!res.ok) throw new Error('History restore failed');
+  return res.json();
+}
+
 function renderJobs(data) {
   latestJobsData = data;
   const { jobs = [], stats = {}, pollIntervalSeconds = 30, subscriptionCount = 0 } = data;
@@ -88,7 +103,9 @@ function renderJobs(data) {
             <span>${isApplied && j.appliedAt ? `Applied ${timeAgo(j.appliedAt)}` : timeAgo(j.foundAt || j.publishedAt)}</span>
           </div>
         </a>
+        ${isApplied ? `<div class="job-meta" style="margin:8px 0">At application: ${escapeHtml(j.applicantCountAtApply || 'Unavailable')}<br>Latest: ${escapeHtml(j.applicantCountCurrent || 'Unavailable')}${j.applicantCountCheckedAt ? ' • ' + timeAgo(j.applicantCountCheckedAt) : ''}${j.applicantCountStatus && j.applicantCountStatus !== 'available' ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
         <div class="job-actions">
+          ${isApplied ? `<button type="button" class="action-btn" data-action="count" data-id="${escapeHtml(j.id)}">Refresh count</button>` : ''}
           <button type="button" class="action-btn ${isApplied ? 'is-applied' : ''}" data-action="status" data-status="${isApplied ? 'new' : 'applied'}" data-id="${escapeHtml(j.id)}">
             ${isApplied ? 'Applied ✓' : 'Mark Applied'}
           </button>
@@ -107,7 +124,9 @@ function renderJobs(data) {
 async function refreshJobs() {
   const res = await fetch('/api/jobs');
   if (!res.ok) return;
-  renderJobs(await res.json());
+  const data = await res.json();
+  backupHistory(data.jobs || []);
+  renderJobs(data);
 }
 
 async function updatePushUi() {
@@ -248,24 +267,40 @@ $('jobsList').addEventListener('click', async (e) => {
   btn.disabled = true;
   try {
     if (btn.dataset.action === 'status') {
-      await fetch(`/api/jobs/${encodeURIComponent(btn.dataset.id)}`, {
+      const response = await fetch(`/api/jobs/${encodeURIComponent(btn.dataset.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: btn.dataset.status })
       });
+      if (!response.ok) throw new Error('Job update failed: ' + response.status);
+    } else if (btn.dataset.action === 'count') {
+      const response = await fetch(`/api/jobs/${encodeURIComponent(btn.dataset.id)}/applicant-count`, {method:'POST'});
+      if (!response.ok) throw new Error('Count refresh failed');
     } else if (btn.dataset.action === 'mute') {
-      await fetch('/api/mute-company', {
+      const response = await fetch('/api/mute-company', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ company: btn.dataset.company })
       });
+      if (!response.ok) throw new Error('Mute failed: ' + response.status);
       await loadSettings();
     }
     await refreshJobs();
-  } finally {
+  } catch(err) { alert(err.message); } finally {
     btn.disabled = false;
   }
 });
 
-await Promise.all([updatePushUi(), loadSettings(), refreshJobs()]);
+$('restoreHistoryBtn').addEventListener('click', async () => {
+  try {
+    const raw = $('historyImport').value.trim();
+    const records = raw ? JSON.parse(raw) : readHistory();
+    const result = await restoreHistoryRecords(records);
+    $('historyStatus').textContent = `Restored ${result.restored} jobs.`;
+    await refreshJobs();
+  } catch(err) { $('historyStatus').textContent = err.message; }
+});
+$('exportHistoryBtn').addEventListener('click', () => { $('historyImport').value = JSON.stringify(readHistory(),null,2); });
+try { const records = readHistory(); if (records.length) await restoreHistoryRecords(records); } catch {}
+await Promise.allSettled([updatePushUi(), loadSettings(), refreshJobs()]);
 setInterval(refreshJobs, 15000);

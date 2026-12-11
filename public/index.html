@@ -87,6 +87,12 @@
 
           <button type="submit" class="btn btn-primary full-width">Save Settings</button>
           <p id="saveStatus" class="muted small"></p>
+          <label>History backup / restore (JSON)
+            <textarea id="historyImport" rows="3" placeholder="Paste a history backup or restore this device's backup"></textarea>
+          </label>
+          <button type="button" id="restoreHistoryBtn" class="btn btn-secondary">Restore History</button>
+          <button type="button" id="exportHistoryBtn" class="btn btn-secondary">Export History</button>
+          <p id="historyStatus" class="muted small"></p>
         </form>
       </main>
 
