@@ -242,6 +242,8 @@ $('checkNowBtn').addEventListener('click', async () => {
 });
 
 $('navFeed').addEventListener('click', () => {
+  $('asherView').classList.add('hidden');
+  $('navAsher').classList.remove('active');
   $('feedView').classList.remove('hidden');
   $('settingsView').classList.add('hidden');
   $('navFeed').classList.add('active');
@@ -249,6 +251,8 @@ $('navFeed').addEventListener('click', () => {
 });
 
 function showSettings() {
+  $('asherView').classList.add('hidden');
+  $('navAsher').classList.remove('active');
   $('settingsView').classList.remove('hidden');
   $('feedView').classList.add('hidden');
   $('navSettings').classList.add('active');
@@ -256,6 +260,55 @@ function showSettings() {
 }
 $('navSettings').addEventListener('click', showSettings);
 if (location.pathname === '/settings') showSettings();
+
+let asherLoaded = false;
+let xWidgetPromise;
+function loadXWidget() {
+  if (window.twttr?.widgets?.createTimeline) return Promise.resolve(window.twttr);
+  if (!xWidgetPromise) xWidgetPromise = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://platform.twitter.com/widgets.js';
+    script.async = true;
+    const timeout = setTimeout(() => reject(new Error('X widget unavailable')), 15000);
+    script.onerror = () => {clearTimeout(timeout);reject(new Error('X widget unavailable'));};
+    script.onload = () => {
+      if (window.twttr?.ready) window.twttr.ready(api => {clearTimeout(timeout);resolve(api);});
+      else {clearTimeout(timeout);reject(new Error('X widget unavailable'));}
+    };
+    document.head.appendChild(script);
+  }).catch(err => {xWidgetPromise = null;throw err;});
+  return xWidgetPromise;
+}
+async function refreshAsher() {
+  const status = $('asherXStatus');
+  const target = $('asherTimeline');
+  $('asherRefresh').disabled = true;
+  status.textContent = 'Loading official X timeline…';
+  try {
+    const api = await loadXWidget();
+    target.replaceChildren();
+    const widget = await api.widgets.createTimeline({sourceType:'profile',screenName:'aalshirian'},target,{theme:'dark',height:650,dnt:true});
+    if (!widget) throw new Error('Timeline unavailable');
+    status.textContent = 'X timeline widget loaded; content availability is controlled by X.';
+    asherLoaded = true;
+  } catch {
+    target.textContent = 'X timeline unavailable. Use the original profile link below.';
+    status.textContent = 'Could not load the X widget.';
+    asherLoaded = false;
+  } finally {$('asherRefresh').disabled = false;}
+}
+function showAsher() {
+  $('feedView').classList.add('hidden');
+  $('settingsView').classList.add('hidden');
+  $('asherView').classList.remove('hidden');
+  $('navFeed').classList.remove('active');
+  $('navSettings').classList.remove('active');
+  $('navAsher').classList.add('active');
+  if (!asherLoaded && !$('asherRefresh').disabled) refreshAsher();
+}
+$('navAsher').addEventListener('click',showAsher);
+$('asherRefresh').addEventListener('click',refreshAsher);
+if (location.pathname === '/asher') showAsher();
 
 $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
