@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import webpush from 'web-push';
+import { linkedInSearchKeyword } from './sources.js';
 import { DEFAULT_EXCLUDE_KEYWORDS, DEFAULT_INCLUDE_KEYWORDS } from './matcher.js';
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
@@ -30,7 +31,7 @@ function getEnvVapidKeys() {
 export const STATIC_RIYADH_CONFIG = {
   includeKeywords: DEFAULT_INCLUDE_KEYWORDS,
   excludeKeywords: DEFAULT_EXCLUDE_KEYWORDS,
-  locationKeywords: ['riyadh', 'saudi', 'ksa', 'الرياض'],
+  locationKeywords: ['riyadh', 'الرياض'],
   linkedInLocation: 'Riyadh, Saudi Arabia'
 };
 
@@ -43,8 +44,10 @@ export function createDefaultState() {
       pollIntervalSeconds: 30,
       ...STATIC_RIYADH_CONFIG,
       mutedCompanies: [],
-      rssFeeds: []
+      rssFeeds: [],
+      linkedInSearchUrls: []
     },
+    matcherVersion: 2,
     seenIds: [],
     seededSources: [],
     jobs: [],
@@ -68,8 +71,12 @@ function mergeWithDefaults(parsed) {
       pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
       ...STATIC_RIYADH_CONFIG,
       mutedCompanies: Array.isArray(parsed?.config?.mutedCompanies) ? parsed.config.mutedCompanies : [],
-      rssFeeds: Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds : []
+      rssFeeds: (Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds : []).filter(u => !linkedInSearchKeyword(u)),
+      linkedInSearchUrls: [...new Set([...(Array.isArray(parsed?.config?.linkedInSearchUrls) ? parsed.config.linkedInSearchUrls : []), ...(Array.isArray(parsed?.config?.rssFeeds) ? parsed.config.rssFeeds.filter(linkedInSearchKeyword) : [])])]
     },
+    // Re-evaluate previously rejected IDs once; keep every retained job and its status.
+    seenIds: parsed?.matcherVersion === 2 ? (parsed.seenIds || []) : (parsed?.jobs || []).map(j => j.id),
+    matcherVersion: 2,
     stats: { ...defaults.stats, ...(parsed?.stats || {}) }
   };
 }

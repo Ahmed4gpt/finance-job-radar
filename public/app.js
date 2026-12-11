@@ -51,7 +51,7 @@ function renderJobs(data) {
   $('jobCount').textContent = String(newJobs.length);
 
   const sourceNote = Object.entries(stats.sourceStatus || {})
-    .map(([k, v]) => (v.ok ? `${k}: ${v.count}` : `${k}: ${v.error}`))
+    .map(([k, v]) => (v.skipped ? `${k}: waiting for next scan` : v.ok ? `${k}: ${v.count}${v.rejected ? ' (rejected: ' + Object.entries(v.rejected).map(([reason, count]) => `${reason} ${count}`).join(', ') + ')' : ''}` : `${k}: ${v.error}`))
     .join(' | ');
   $('statusLine').textContent = `Every ${pollIntervalSeconds}s • Last ${timeAgo(stats.lastCheckAt)} • ${subscriptionCount} device(s)${sourceNote ? ` • ${sourceNote}` : ''}`;
 
@@ -166,6 +166,7 @@ async function loadSettings() {
   const cfg = await (await fetch('/api/config')).json();
   $('pollIntervalSeconds').value = cfg.pollIntervalSeconds ?? 30;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
+  $('linkedInSearchUrls').value = (cfg.linkedInSearchUrls || []).join('\n');
   $('rssFeeds').value = (cfg.rssFeeds || []).join('\n');
 }
 
@@ -214,6 +215,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
   const payload = {
     pollIntervalSeconds: Number($('pollIntervalSeconds').value) || 30,
     mutedCompanies: splitCsv($('mutedCompanies').value),
+    linkedInSearchUrls: $('linkedInSearchUrls').value.split('\n').map(s => s.trim()).filter(Boolean),
     rssFeeds: $('rssFeeds').value
       .split('\n')
       .map((s) => s.trim())

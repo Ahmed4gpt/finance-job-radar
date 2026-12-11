@@ -46,7 +46,7 @@
       <main id="feedView">
         <div class="section-head">
           <h2>LinkedIn Riyadh <span id="jobCount" class="pill">0</span></h2>
-          <span class="muted small">Finance Mgr &amp; FBP • No FP&amp;A</span>
+          <span class="muted small">Finance Leadership • No FP&amp;A</span>
         </div>
         <div class="filter-tabs" role="tablist">
           <button type="button" class="filter-tab active" data-filter="new">New <span id="countNew">0</span></button>
@@ -61,18 +61,23 @@
           <h2>Riyadh LinkedIn Radar</h2>
           <div class="sub-box small muted">
             <div><strong>Source:</strong> LinkedIn Only (Riyadh, Saudi Arabia)</div>
-            <div><strong>Roles:</strong> Finance Business Partner &amp; all Finance Manager synonyms</div>
+            <div><strong>Roles:</strong> Finance Manager, Director, FBP, Head of Finance, Controller &amp; CFO</div>
             <div><strong>Excluded:</strong> FP&amp;A / Financial Planning</div>
           </div>
 
           <label>
-            Check Every (seconds, min 15)
+            App Check Every (seconds; LinkedIn requests at least 5 min apart)
             <input type="number" id="pollIntervalSeconds" min="15" max="3600" value="30" />
           </label>
 
           <label>
             Muted Companies (comma-separated)
             <input type="text" id="mutedCompanies" placeholder="e.g. Acme Corp" />
+          </label>
+
+          <label>
+            Optional LinkedIn search URLs (one per line; Riyadh enforced)
+            <textarea id="linkedInSearchUrls" rows="3" placeholder="https://www.linkedin.com/jobs/search/?keywords=finance%20director"></textarea>
           </label>
 
           <label>

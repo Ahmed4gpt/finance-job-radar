@@ -1,5 +1,22 @@
 const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
+let linkedInNextCheck = 0;
+let linkedInFailures = 0;
+
+export const DEFAULT_LINKEDIN_QUERIES = ['Finance Manager', 'Finance Director', 'Finance Business Partner', 'Finance Leader', 'Head of Finance', 'Financial Controller', 'Chief Financial Officer'];
+
+export function linkedInSearchKeyword(value) {
+  try {
+    const u = new URL(value);
+    if (!/(^|\.)linkedin\.com$/i.test(u.hostname) || !/^\/jobs\/search(?:-results)?\/?$/.test(u.pathname)) return null;
+    return (u.searchParams.get('keywords') || '').trim() || null;
+  } catch { return null; }
+}
+
+export function buildLinkedInSearchUrl(keywords) {
+  const params = new URLSearchParams({ keywords, location: 'Riyadh, Saudi Arabia', geoId: '101336206', f_TPR: 'r86400', sortBy: 'DD' });
+  return `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params}`;
+}
 
 function decodeXml(str) {
   return String(str || '')
@@ -36,25 +53,24 @@ async function fetchText(url) {
   }
 }
 
-async function fetchLinkedInRiyadh() {
+async function fetchLinkedInRiyadh(config) {
   if (Date.now() < linkedInBackoffUntil) {
     const mins = Math.ceil((linkedInBackoffUntil - Date.now()) / 60000);
     throw new Error(`Rate-limited (cooling down ${mins}m)`);
   }
 
+  if (Date.now() < linkedInNextCheck) return null;
+  linkedInNextCheck = Date.now() + 5 * 60 * 1000;
   const location = 'Riyadh, Saudi Arabia';
-  const queries = ['Finance Business Partner', 'Finance Manager'];
+  const custom = (config.linkedInSearchUrls || []).map(linkedInSearchKeyword).filter(Boolean);
+  const phrases = [...new Set([...DEFAULT_LINKEDIN_QUERIES, ...custom].map(s => s.toLowerCase()))];
+  // One Boolean query reduces request volume; the local matcher validates titles.
+  const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
   const jobs = [];
   const seen = new Set();
 
   for (const kw of queries) {
-    const params = new URLSearchParams({
-      keywords: kw,
-      location,
-      f_TPR: 'r86400',
-      sortBy: 'DD'
-    });
-    const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
+    const url = buildLinkedInSearchUrl(kw);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
@@ -66,11 +82,16 @@ async function fetchLinkedInRiyadh() {
         }
       });
       if (res.status === 429 || res.status === 999) {
-        linkedInBackoffUntil = Date.now() + 10 * 60 * 1000;
-        throw new Error(`HTTP ${res.status} (cooling down 10m)`);
+        linkedInFailures += 1;
+        const retryAfter = res.headers.get('retry-after');
+        const requested = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter || '') - Date.now()) || 0;
+        const delay = Math.max(requested, Math.min(60 * 60 * 1000, 10 * 60 * 1000 * 2 ** Math.min(linkedInFailures - 1, 3)));
+        linkedInBackoffUntil = Date.now() + delay;
+        throw new Error(`HTTP ${res.status} (cooling down ${Math.ceil(delay / 60000)}m)`);
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
+      linkedInFailures = 0;
       const html = await res.text();
       const cards = html.match(/<li[\s\S]*?<\/li>/gi) || [];
       for (const card of cards) {
@@ -132,10 +153,10 @@ async function fetchRss(feedUrl) {
 }
 
 export async function collectJobsFromSources(config) {
-  const tasks = [{ key: 'linkedin-riyadh', run: fetchLinkedInRiyadh }];
+  const tasks = [{ key: 'linkedin-riyadh', run: () => fetchLinkedInRiyadh(config) }];
 
   for (const url of config.rssFeeds || []) {
-    if (url.trim()) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });
+    if (url.trim() && !linkedInSearchKeyword(url)) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });
   }
 
   const results = await Promise.allSettled(tasks.map((t) => t.run()));
@@ -145,6 +166,7 @@ export async function collectJobsFromSources(config) {
   results.forEach((res, idx) => {
     const key = tasks[idx].key;
     if (res.status === 'fulfilled') {
+      if (res.value === null) { sourceStatus[key] = { ok: true, skipped: true, count: 0 }; return; }
       sourceStatus[key] = { ok: true, count: res.value.length, updatedAt: new Date().toISOString() };
       sourceBatches.push({ sourceKey: key, jobs: res.value });
     } else {

@@ -52,3 +52,15 @@ test('excludes muted companies', () => {
   assert.equal(matchJob({ title: 'Finance Manager', company: 'Acme Recruiting LLC', location: 'Remote' }, cfg).matched, false);
   assert.equal(matchJob({ title: 'Finance Manager', company: 'Stripe', location: 'Remote' }, cfg).matched, true);
 });
+
+
+test('Kudu finance director and Riyadh location variants', () => {
+  const cfg = { locationKeywords: ['riyadh', 'الرياض'] };
+  for (const location of ['Riyadh, Saudi Arabia', 'Riyadh, Riyadh, Saudi Arabia', 'Riyadh Region', 'الرياض']) {
+    for (const title of ['Finance Director', 'Director of Finance', 'Finance Leader', 'Financial Controller', 'Chief Financial Officer']) {
+      assert.equal(matchJob({ title, location, company: 'Kudu' }, cfg).matched, true);
+    }
+  }
+  assert.equal(matchJob({ title: 'Finance Director', location: 'Jeddah, Saudi Arabia' }, cfg).matched, false);
+  assert.equal(matchJob({ title: 'Finance Director - FP&A', location: 'Riyadh' }, cfg).matched, false);
+});

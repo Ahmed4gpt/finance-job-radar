@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob } from './src/matcher.js';
-import { collectJobsFromSources } from './src/sources.js';
+import { collectJobsFromSources, linkedInSearchKeyword } from './src/sources.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState } from './src/store.js';
 
 const PORT = Number(process.env.PORT || 3456);
@@ -58,11 +58,16 @@ export async function runCheck({ notify = true } = {}) {
       const isFirstSeed = !seededSet.has(batch.sourceKey);
       for (const job of batch.jobs) {
         if (!job.id || seenSet.has(job.id)) continue;
+        const res = matchJob(job, state.config);
+        if (!res.matched) {
+          const status = sourceStatus[batch.sourceKey];
+          status.rejected ||= {};
+          const reason = res.reason.split(':')[0];
+          status.rejected[reason] = (status.rejected[reason] || 0) + 1;
+          continue;
+        }
         seenSet.add(job.id);
         state.seenIds.push(job.id);
-
-        const res = matchJob(job, state.config);
-        if (!res.matched) continue;
 
         const entry = {
           ...job,
@@ -258,7 +263,8 @@ app.put('/api/config', async (req, res) => {
     ...state.config,
     pollIntervalSeconds: Math.max(15, Number(next.pollIntervalSeconds || state.config.pollIntervalSeconds || 30)),
     mutedCompanies: Array.isArray(next.mutedCompanies) ? next.mutedCompanies : state.config.mutedCompanies,
-    rssFeeds: Array.isArray(next.rssFeeds) ? next.rssFeeds : state.config.rssFeeds
+    rssFeeds: Array.isArray(next.rssFeeds) ? next.rssFeeds.filter(u => typeof u === 'string' && !linkedInSearchKeyword(u)) : state.config.rssFeeds,
+    linkedInSearchUrls: Array.isArray(next.linkedInSearchUrls) ? next.linkedInSearchUrls.filter(u => typeof u === 'string' && linkedInSearchKeyword(u)) : state.config.linkedInSearchUrls
   };
   saveState(state);
   scheduleNextPoll();

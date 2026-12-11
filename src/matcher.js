@@ -20,7 +20,16 @@ export const DEFAULT_INCLUDE_KEYWORDS = [
   'manager of finance',
   'finance lead',
   'business finance lead',
-  'head of finance'
+  'head of finance',
+  'finance director',
+  'financial director',
+  'director of finance',
+  'director, finance',
+  'director - finance',
+  'finance leader',
+  'financial controller',
+  'chief financial officer',
+  'cfo'
 ];
 
 export const DEFAULT_EXCLUDE_KEYWORDS = [
@@ -91,7 +100,7 @@ export function matchJob(job, config) {
     .filter(Boolean);
 
   if (locFilters.length > 0) {
-    const locBlob = normalize(`${job.location || ''} ${job.title || ''}`);
+    const locBlob = normalize(job.location);
     const locOk = locFilters.some((loc) => locBlob.includes(loc));
     if (!locOk) {
       return { matched: false, reason: 'location-mismatch' };
