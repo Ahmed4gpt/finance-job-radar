@@ -330,8 +330,10 @@ app.get('/api/config', (_req, res) => {
 app.put('/api/config', async (req, res) => {
   const next = req.body || {};
   if (next.includeKeywords !== undefined && (!Array.isArray(next.includeKeywords) || next.includeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each job title must be a line of up to 150 characters.'});
+  if (next.excludeKeywords !== undefined && (!Array.isArray(next.excludeKeywords) || next.excludeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each exclusion must be a line of up to 150 characters.'});
   state.config = {
     ...state.config,
+    excludeKeywords: Array.isArray(next.excludeKeywords) ? normalizeJobTitles(next.excludeKeywords) : state.config.excludeKeywords,
     includeKeywords: Array.isArray(next.includeKeywords) ? normalizeJobTitles(next.includeKeywords) : state.config.includeKeywords,
     pollIntervalSeconds: Math.max(15, Number(next.pollIntervalSeconds || state.config.pollIntervalSeconds || 30)),
     mutedCompanies: Array.isArray(next.mutedCompanies) ? next.mutedCompanies : state.config.mutedCompanies,

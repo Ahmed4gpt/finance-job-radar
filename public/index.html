@@ -49,7 +49,7 @@
       <main id="feedView">
         <div class="section-head">
           <h2>LinkedIn Riyadh <span id="jobCount" class="pill">0</span></h2>
-          <span class="muted small">Finance Leadership • No FP&amp;A</span>
+          <span class="muted small">Custom title filters</span>
         </div>
         <div class="filter-tabs" role="tablist">
           <button type="button" class="filter-tab active" data-filter="new">New <span id="countNew">0</span></button>
@@ -66,7 +66,7 @@
           <div class="sub-box small muted">
             <div><strong>Source:</strong> LinkedIn Only (Riyadh, Saudi Arabia)</div>
             <div><strong>Roles:</strong> Your saved job titles below</div>
-            <div><strong>Excluded:</strong> FP&amp;A / Financial Planning</div>
+            <div><strong>Excluded:</strong> Your saved exclusion phrases below</div>
           </div>
 
           <label>
@@ -83,6 +83,12 @@
             Job titles to monitor (one per line)
             <textarea id="jobTitles" rows="10" placeholder="Finance Manager&#10;Finance Director&#10;مدير مالي"></textarea>
             <span class="muted small">Add or remove titles freely. These control both LinkedIn searches and matching. Blank list pauses LinkedIn title searches. Existing job history is unchanged.</span>
+          </label>
+
+          <label>
+            Job titles / phrases to exclude (one per line)
+            <textarea id="excludeTitles" rows="7" placeholder="FP&amp;A&#10;Financial Planning"></textarea>
+            <span class="muted small">A title containing any of these phrases is rejected, regardless of capitalization. Exclusions override matching titles. Clear this box to disable title exclusions; muted companies and location filters still apply. Existing job history is unchanged.</span>
           </label>
 
           <label>
@@ -106,6 +112,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=5" type="module"></script>
+    <script src="/app.js?v=6" type="module"></script>
   </body>
 </html>

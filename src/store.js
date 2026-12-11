@@ -71,6 +71,7 @@ function mergeWithDefaults(parsed) {
     config: {
       pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
       ...STATIC_RIYADH_CONFIG,
+      excludeKeywords: normalizeJobTitles(Array.isArray(parsed?.config?.excludeKeywords) ? parsed.config.excludeKeywords : DEFAULT_EXCLUDE_KEYWORDS),
       // First migration retains the expanded finance roles even if an older Gist contains the original defaults.
       includeKeywords: parsed?.jobTitlesVersion === 1
         ? normalizeJobTitles(parsed?.config?.includeKeywords ?? DEFAULT_INCLUDE_KEYWORDS)

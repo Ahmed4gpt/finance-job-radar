@@ -73,3 +73,13 @@ test('editable title list replaces default titles, supports Arabic, and can be e
   assert.equal(matchJob({title:'مدير مالي',location:'الرياض'},cfg).matched,true);
   assert.equal(matchJob({title:'Finance Manager',location:'Riyadh'},{...cfg,includeKeywords:[]}).matched,false);
 });
+
+
+test('editable exclusions override inclusion, are case insensitive and may be cleared', () => {
+ const cfg={includeKeywords:['Finance Manager'],excludeKeywords:['Treasury'],locationKeywords:['riyadh']};
+ const job={title:'Senior Finance Manager - TREASURY',location:'Riyadh'};
+ assert.equal(matchJob(job,cfg).matched,false);
+ assert.equal(matchJob(job,{...cfg,excludeKeywords:[]}).matched,true);
+ assert.equal(matchJob({title:'Finance Manager - FP&A',location:'Riyadh'},cfg).matched,true);
+ assert.equal(matchJob({title:'Finance Manager - FP&A',location:'Riyadh'},{...cfg,excludeKeywords:['fp&a']}).matched,false);
+});

@@ -209,6 +209,7 @@ async function loadSettings() {
   $('pollIntervalSeconds').value = cfg.pollIntervalSeconds ?? 30;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
   $('jobTitles').value = (cfg.includeKeywords || []).join('\n');
+  $('excludeTitles').value = (cfg.excludeKeywords || []).join('\n');
   $('rssFeeds').value = (cfg.rssFeeds || []).join('\n');
 }
 
@@ -258,6 +259,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
     pollIntervalSeconds: Number($('pollIntervalSeconds').value) || 30,
     mutedCompanies: splitCsv($('mutedCompanies').value),
     includeKeywords: $('jobTitles').value.split('\n').map(s => s.trim()).filter(Boolean),
+    excludeKeywords: $('excludeTitles').value.split('\n').map(s => s.trim()).filter(Boolean),
     rssFeeds: $('rssFeeds').value
       .split('\n')
       .map((s) => s.trim())

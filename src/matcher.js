@@ -82,7 +82,7 @@ export function matchJob(job, config) {
   const title = normalize(job.title);
   if (!title) return { matched: false, reason: 'empty-title' };
 
-  const excludes = config.excludeKeywords?.length
+  const excludes = Array.isArray(config.excludeKeywords)
     ? config.excludeKeywords
     : DEFAULT_EXCLUDE_KEYWORDS;
 
