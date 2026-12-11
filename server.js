@@ -28,7 +28,17 @@ app.use((req,res,next) => {
   }
   next();
 });
-app.use(express.static(path.resolve(process.cwd(), 'public')));
+// Always revalidate application HTML and scripts, including installed iPhone PWAs.
+app.use((req,res,next) => {
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/settings' || req.path.endsWith('.js') || req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
+  }
+  next();
+});
+app.get('/settings', (_req,res) => res.sendFile(path.resolve(process.cwd(),'public/index.html')));
+app.use(express.static(path.resolve(process.cwd(), 'public'), {etag:false,lastModified:false,setHeaders(res,file) {
+  if (/\.(html|js)$/.test(file)) res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
+}}));
 
 let isChecking = false;
 let pollTimer = null;

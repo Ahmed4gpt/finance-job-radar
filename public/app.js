@@ -205,7 +205,9 @@ async function enableAlerts() {
 }
 
 async function loadSettings() {
-  const cfg = await (await fetch('/api/config')).json();
+  const response = await fetch('/api/config', {cache:'no-store'});
+  if (!response.ok) throw new Error('Could not load settings');
+  const cfg = await response.json();
   $('pollIntervalSeconds').value = cfg.pollIntervalSeconds ?? 30;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
   $('jobTitles').value = (cfg.includeKeywords || []).join('\n');
@@ -246,12 +248,14 @@ $('navFeed').addEventListener('click', () => {
   $('navSettings').classList.remove('active');
 });
 
-$('navSettings').addEventListener('click', () => {
+function showSettings() {
   $('settingsView').classList.remove('hidden');
   $('feedView').classList.add('hidden');
   $('navSettings').classList.add('active');
   $('navFeed').classList.remove('active');
-});
+}
+$('navSettings').addEventListener('click', showSettings);
+if (location.pathname === '/settings') showSettings();
 
 $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();

@@ -62,12 +62,19 @@
       <main id="settingsView" class="hidden">
         <form id="settingsForm" class="card form-stack">
           <h2>Riyadh LinkedIn Radar</h2>
+          <p class="muted small">Settings version 7 · Editable exclusions</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
           <div class="sub-box small muted">
             <div><strong>Source:</strong> LinkedIn Only (Riyadh, Saudi Arabia)</div>
             <div><strong>Roles:</strong> Your saved job titles below</div>
             <div><strong>Excluded:</strong> Your saved exclusion phrases below</div>
           </div>
+
+          <label>
+            Job titles / phrases to exclude (one per line)
+            <textarea id="excludeTitles" rows="7" placeholder="FP&amp;A&#10;Financial Planning"></textarea>
+            <span class="muted small">A title containing any of these phrases is rejected, regardless of capitalization. Exclusions override matching titles. Clear this box to disable title exclusions; muted companies and location filters still apply. Existing job history is unchanged.</span>
+          </label>
 
           <label>
             App Check Every (seconds; LinkedIn requests at least 5 min apart)
@@ -83,12 +90,6 @@
             Job titles to monitor (one per line)
             <textarea id="jobTitles" rows="10" placeholder="Finance Manager&#10;Finance Director&#10;مدير مالي"></textarea>
             <span class="muted small">Add or remove titles freely. These control both LinkedIn searches and matching. Blank list pauses LinkedIn title searches. Existing job history is unchanged.</span>
-          </label>
-
-          <label>
-            Job titles / phrases to exclude (one per line)
-            <textarea id="excludeTitles" rows="7" placeholder="FP&amp;A&#10;Financial Planning"></textarea>
-            <span class="muted small">A title containing any of these phrases is rejected, regardless of capitalization. Exclusions override matching titles. Clear this box to disable title exclusions; muted companies and location filters still apply. Existing job history is unchanged.</span>
           </label>
 
           <label>
@@ -112,6 +113,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=6" type="module"></script>
+    <script src="/app.js?v=7" type="module"></script>
   </body>
 </html>
