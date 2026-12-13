@@ -1,5 +1,4 @@
 import express from 'express';
-import { jobOpenUrl } from './public/job-links.js';
 import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
@@ -145,7 +144,7 @@ export async function runCheck({ notify = true } = {}) {
         await sendPushToAll({
           title: `${j.title}`,
           body: `${j.company} • ${j.location} (${j.source})`,
-          url: jobOpenUrl(j.url),
+          url: j.url,
           tag: j.id
         });
       } else {
