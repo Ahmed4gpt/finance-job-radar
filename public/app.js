@@ -1,3 +1,4 @@
+import { jobOpenUrl } from './job-links.js';
 const $ = (id) => document.getElementById(id);
 
 let swReg = null;
@@ -115,7 +116,7 @@ function renderJobs(data) {
       const isHidden = j.status === 'hidden';
       return `
       <div class="job-card">
-        <a class="job-link" href="${escapeHtml(j.url)}" target="_blank" rel="noopener noreferrer">
+        <a class="job-link" href="${escapeHtml(jobOpenUrl(j.url))}" rel="noopener noreferrer">
           <div class="job-title">${escapeHtml(j.title)}</div>
           <div class="job-meta">
             <span>${escapeHtml(j.company)}</span>
