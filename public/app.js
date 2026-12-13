@@ -17,6 +17,18 @@ function jobLinkAttributes(value, mode, ios) {
   return {href:raw,target:'_blank'};
 }
 
+// Fallback for platforms that reject a native scheme in notificationclick.
+const notificationJob = new URLSearchParams(location.search).get('notificationJob');
+if (notificationJob && /^\d+$/.test(notificationJob)) {
+  const url = 'https://www.linkedin.com/jobs/view/' + notificationJob + '/';
+  const attrs = jobLinkAttributes(url, 'native', isIphoneOrIpad());
+  const link = $('notificationJobLink');
+  link.href = attrs.href;
+  link.target = attrs.target;
+  $('notificationJobBanner').classList.remove('hidden');
+  history.replaceState(null, '', location.pathname);
+}
+
 let swReg = null;
 let currentFilter = 'new';
 let latestJobsData = { jobs: [], stats: {}, pollIntervalSeconds: 30, subscriptionCount: 0 };
