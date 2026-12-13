@@ -1,18 +1,20 @@
 const $ = (id) => document.getElementById(id);
 
-const HANDOFF_KEY = 'finance-radar-link-handoff-v1';
-let safariHandoff = true;
-try { safariHandoff = localStorage.getItem(HANDOFF_KEY) !== 'off'; } catch {}
+const HANDOFF_KEY = 'finance-radar-link-mode-v2';
+let linkMode = 'native';
+try { const saved = localStorage.getItem(HANDOFF_KEY); if (['native','safari','original'].includes(saved)) linkMode = saved; } catch {}
 function isIphoneOrIpad() {
   return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
-function jobLinkAttributes(value, useSafari, ios) {
+function jobLinkAttributes(value, mode, ios) {
   const raw = String(value || '');
-  if (useSafari && ios && /^https:\/\/(?:[a-z0-9-]+\.)?linkedin\.com\/jobs\/view\//i.test(raw)) {
-    return { href: 'x-safari-' + raw, target: '_self' };
+  if (ios && /^https:\/\/(?:[a-z0-9-]+\.)?linkedin\.com\/jobs\/view\//i.test(raw)) {
+    const id = raw.match(/\/jobs\/view\/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)/i)?.[1];
+    if (mode === 'native' && id) return {href:'linkedin://jobs/view/' + id, target:'_self'};
+    if (mode === 'safari') return {href:'x-safari-' + raw,target:'_self'};
   }
-  return { href: raw, target: '_blank' };
+  return {href:raw,target:'_blank'};
 }
 
 let swReg = null;
@@ -130,7 +132,7 @@ function renderJobs(data) {
       const isHidden = j.status === 'hidden';
       return `
       <div class="job-card">
-        <a class="job-link" href="${escapeHtml(jobLinkAttributes(j.url, safariHandoff, isIphoneOrIpad()).href)}" target="${jobLinkAttributes(j.url, safariHandoff, isIphoneOrIpad()).target}" rel="noopener noreferrer">
+        <a class="job-link" href="${escapeHtml(jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).href)}" target="${jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).target}" rel="noopener noreferrer">
           <div class="job-title">${escapeHtml(j.title)}</div>
           <div class="job-meta">
             <span>${escapeHtml(j.company)}</span>
@@ -326,10 +328,10 @@ $('navAsher').addEventListener('click',showAsher);
 $('asherRefresh').addEventListener('click',refreshAsher);
 if (location.pathname === '/asher') showAsher();
 
-$('safariHandoff').checked = safariHandoff;
-$('safariHandoff').addEventListener('change', () => {
-  safariHandoff = $('safariHandoff').checked;
-  try { localStorage.setItem(HANDOFF_KEY, safariHandoff ? 'on' : 'off'); } catch {}
+$('linkMode').value = linkMode;
+$('linkMode').addEventListener('change', () => {
+  linkMode = $('linkMode').value;
+  try { localStorage.setItem(HANDOFF_KEY, linkMode); } catch {}
   renderJobs(latestJobsData);
 });
 $('settingsForm').addEventListener('submit', async (e) => {

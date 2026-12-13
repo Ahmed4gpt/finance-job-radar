@@ -63,8 +63,9 @@
         <form id="settingsForm" class="card form-stack">
           <h2>Riyadh LinkedIn Radar</h2>
           <div class="sub-box">
-            <label><input type="checkbox" id="safariHandoff" checked> Open LinkedIn jobs through Safari (iPhone/iPad)</label>
-            <p class="small muted">Enabled by default. Bypasses the Home Screen app browser using the experimental Safari handoff. Turn off to restore the original job links immediately. Saved on this device.</p>
+            <label for="linkMode">LinkedIn job opening mode (iPhone/iPad)</label>
+            <select id="linkMode"><option value="native" selected>LinkedIn native app (experimental)</option><option value="original">Original web link</option><option value="safari">Standalone Safari</option></select>
+            <p class="small muted">Native mode attempts a LinkedIn app deep link directly. Job-specific routing is unverified on iOS. Choose Original web link to revert immediately. Saved on this device.</p>
           </div>
           <p class="muted small">Settings version 10 · Silent scan log</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
@@ -149,6 +150,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=13" type="module"></script>
+    <script src="/app.js?v=14" type="module"></script>
   </body>
 </html>
