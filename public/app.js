@@ -60,7 +60,7 @@ function readHistory() { try { return JSON.parse(localStorage.getItem(HISTORY_KE
 function backupHistory(jobs) {
   try {
     const map = new Map(readHistory().map(j => [j.id,j]));
-    for (const j of jobs) { if (['applied','hidden'].includes(j.status)) map.set(j.id,j); else map.delete(j.id); }
+    for (const j of jobs) { if (['applied','applied_before','hidden'].includes(j.status)) map.set(j.id,j); else map.delete(j.id); }
     localStorage.setItem(HISTORY_KEY, JSON.stringify([...map.values()]));
   } catch {}
 }
@@ -75,10 +75,12 @@ function renderJobs(data) {
   const { jobs = [], stats = {}, pollIntervalSeconds = 30, subscriptionCount = 0 } = data;
   const newJobs = jobs.filter((j) => !j.status || j.status === 'new');
   const appliedJobs = jobs.filter((j) => j.status === 'applied');
+  const beforeJobs = jobs.filter(j => j.status === 'applied_before');
   const hiddenJobs = jobs.filter((j) => j.status === 'hidden');
 
   $('countNew').textContent = String(newJobs.length);
   $('countApplied').textContent = String(appliedJobs.length);
+  $('countBefore').textContent = String(beforeJobs.length);
   $('countHidden').textContent = String(hiddenJobs.length);
   $('jobCount').textContent = String(newJobs.length);
 
@@ -112,14 +114,16 @@ function renderJobs(data) {
   }).join('\n');
 
   const filtered =
-    currentFilter === 'applied' ? appliedJobs : currentFilter === 'hidden' ? hiddenJobs : newJobs;
+    currentFilter === 'applied' ? appliedJobs : currentFilter === 'applied_before' ? beforeJobs : currentFilter === 'hidden' ? hiddenJobs : newJobs;
 
   const list = $('jobsList');
   if (!filtered.length) {
     const emptyMsg =
       currentFilter === 'applied'
         ? 'No applied jobs yet. Tap "Mark Applied" on any role to track it here.'
-        : currentFilter === 'hidden'
+        : currentFilter === 'applied_before'
+          ? 'No previously applied reposts yet.'
+          : currentFilter === 'hidden'
           ? 'No hidden/silenced jobs.'
           : `Watching LinkedIn Riyadh every ${pollIntervalSeconds}s. New matching roles appear here automatically.`;
     list.innerHTML = `<div class="card muted">${emptyMsg}</div>`;
@@ -129,6 +133,7 @@ function renderJobs(data) {
   list.innerHTML = filtered
     .map((j) => {
       const isApplied = j.status === 'applied';
+      const isBefore = j.status === 'applied_before';
       const isHidden = j.status === 'hidden';
       return `
       <div class="job-card">
@@ -150,6 +155,7 @@ function renderJobs(data) {
           <button type="button" class="action-btn ${isApplied ? 'is-applied' : ''}" data-action="status" data-status="${isApplied ? 'new' : 'applied'}" data-id="${escapeHtml(j.id)}">
             ${isApplied ? 'Applied ✓' : 'Mark Applied'}
           </button>
+          ${!isApplied ? `<button type="button" class="action-btn ${isBefore ? 'is-applied' : ''}" data-action="status" data-status="${isBefore ? 'new' : 'applied_before'}" data-id="${escapeHtml(j.id)}">${isBefore ? 'Applied Before ✓' : 'Applied Before'}</button>` : ''}
           <button type="button" class="action-btn" data-action="status" data-status="${isHidden ? 'new' : 'hidden'}" data-id="${escapeHtml(j.id)}">
             ${isHidden ? 'Restore' : 'Silence'}
           </button>

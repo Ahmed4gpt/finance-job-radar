@@ -123,8 +123,8 @@ export async function runCheck({ notify = true } = {}) {
         uniqueJobs.push(j);
       }
     }
-    const appliedJobs = uniqueJobs.filter((j) => j.status === 'applied');
-    const nonAppliedJobs = uniqueJobs.filter((j) => j.status !== 'applied').slice(0, 250);
+    const appliedJobs = uniqueJobs.filter((j) => ['applied','applied_before'].includes(j.status));
+    const nonAppliedJobs = uniqueJobs.filter((j) => !['applied','applied_before'].includes(j.status)).slice(0, 250);
     state.jobs = [...appliedJobs, ...nonAppliedJobs];
     const previousHealth = state.stats.scanHealth || {};
     const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
@@ -231,7 +231,7 @@ async function updateApplicantCount(job, atApply) {
 app.patch('/api/jobs/:id', async (req, res) => {
   const id = req.params.id;
   const { status } = req.body || {};
-  if (!['new', 'applied', 'hidden'].includes(status)) {
+  if (!['new', 'applied', 'applied_before', 'hidden'].includes(status)) {
     return res.status(400).json({ error: 'Invalid status' });
   }
   const job = state.jobs.find((j) => j.id === id);
@@ -263,7 +263,7 @@ app.post('/api/mute-company', (req, res) => {
   }
   const target = company.toLowerCase();
   for (const j of state.jobs) {
-    if (companyMatches(j.company, target) && j.status !== 'applied') {
+    if (companyMatches(j.company, target) && !['applied','applied_before'].includes(j.status)) {
       j.status = 'hidden';
       j.updatedAt = new Date().toISOString();
     }

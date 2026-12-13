@@ -9,7 +9,7 @@ export function companyMatches(company, target) {
 export function restoreHistory(state, records) {
   let restored = 0;
   for (const raw of records.slice(0, 500)) {
-    if (!['applied','hidden'].includes(raw.status) || !raw.title || !raw.company) continue;
+    if (!['applied','applied_before','hidden'].includes(raw.status) || !raw.title || !raw.company) continue;
     const key = jobKey(raw);
     if (!/^linkedin:\d+$/.test(key || '')) continue;
     const existing = state.jobs.find(j => jobKey(j) === key);

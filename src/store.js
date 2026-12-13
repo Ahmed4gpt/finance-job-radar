@@ -143,8 +143,8 @@ export async function initStore() {
 }
 
 function trimState(state) {
-  const applied = (state.jobs || []).filter((j) => j.status === 'applied');
-  const others = (state.jobs || []).filter((j) => j.status !== 'applied').slice(0, 250);
+  const applied = (state.jobs || []).filter((j) => ['applied','applied_before'].includes(j.status));
+  const others = (state.jobs || []).filter((j) => !['applied','applied_before'].includes(j.status)).slice(0, 250);
   return {
     ...state,
     seenIds: (state.seenIds || []).slice(-5000),

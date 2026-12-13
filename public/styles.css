@@ -319,3 +319,9 @@ textarea {
 .source-details { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
 .job-actions, .section-head { flex-wrap: wrap; }
 .job-card, .form-stack, .app-shell { min-width: 0; overflow-wrap: anywhere; }
+
+/* Four status filters and additional job action on narrow screens. */
+.filter-tabs { flex-wrap: wrap; }
+.filter-tab { min-width: 0; }
+.job-actions { flex-wrap: wrap; }
+@media (max-width: 420px) { .filter-tab { flex: 1 1 42%; } }
