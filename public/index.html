@@ -62,6 +62,10 @@
       <main id="settingsView" class="hidden">
         <form id="settingsForm" class="card form-stack">
           <h2>Riyadh LinkedIn Radar</h2>
+          <div class="sub-box">
+            <label><input type="checkbox" id="safariHandoff" checked> Open LinkedIn jobs through Safari (iPhone/iPad)</label>
+            <p class="small muted">Enabled by default. Bypasses the Home Screen app browser using the experimental Safari handoff. Turn off to restore the original job links immediately. Saved on this device.</p>
+          </div>
           <p class="muted small">Settings version 10 · Silent scan log</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
           <details class="sub-box small muted"><summary>Scan history log</summary><p class="small muted">Silent diagnostic history · latest 200 events. No push alerts for scan issues.</p><div id="scanLog" class="source-details" style="white-space:pre-wrap;max-height:420px;overflow:auto">Connecting...</div></details>
@@ -145,6 +149,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=12" type="module"></script>
+    <script src="/app.js?v=13" type="module"></script>
   </body>
 </html>
