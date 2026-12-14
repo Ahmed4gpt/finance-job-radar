@@ -1,3 +1,5 @@
+import { jobRegion } from '../public/job-region.js';
+
 export const DEFAULT_INCLUDE_KEYWORDS = [
   'finance business partner',
   'financial business partner',
@@ -105,6 +107,11 @@ export function matchJob(job, config) {
   const matchedKeyword = includes.find((kw) => containsPhrase(title, kw));
   if (!matchedKeyword) {
     return { matched: false, reason: 'no-title-match' };
+  }
+
+  if (job.searchRegion === 'rest') {
+    if (jobRegion(job) !== 'rest') return {matched:false,reason:'location-mismatch'};
+    return {matched:true,matchedKeyword};
   }
 
   const locFilters = (config.locationKeywords || [])

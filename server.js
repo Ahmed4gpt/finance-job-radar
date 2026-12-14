@@ -1,4 +1,5 @@
 import express from 'express';
+import { jobRegion } from './public/job-region.js';
 import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
@@ -124,18 +125,24 @@ export async function runCheck({ notify = true } = {}) {
       }
     }
     const appliedJobs = uniqueJobs.filter((j) => ['applied','applied_before'].includes(j.status));
-    const nonAppliedJobs = uniqueJobs.filter((j) => !['applied','applied_before'].includes(j.status)).slice(0, 250);
+    const pending = uniqueJobs.filter(j => !['applied','applied_before'].includes(j.status));
+    const nonAppliedJobs = ['riyadh','rest','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
     state.jobs = [...appliedJobs, ...nonAppliedJobs];
     const previousHealth = state.stats.scanHealth || {};
+    const previousRestHealth = state.stats.restScanHealth || {};
+    const restHealth = scanHealth(previousRestHealth, sourceStatus['linkedin-saudi-rest'], state.config.includeKeywords?.length === 0);
+    const restLog = appendScanLog(state.stats.restScanLog, previousRestHealth, restHealth, sourceStatus['linkedin-saudi-rest']);
     const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
     state.stats = {
       ...state.stats,
       scanHealth: health,
+      restScanHealth: restHealth,
+      restScanLog: restLog,
       scanLog: appendScanLog(state.stats.scanLog, previousHealth, health, sourceStatus['linkedin-riyadh']),
       lastCheckAt: new Date().toISOString(),
       checksCount: (state.stats.checksCount || 0) + 1,
       lastNewCount: newlyMatched.length,
-      sourceStatus
+      sourceStatus: {...state.stats.sourceStatus, ...Object.fromEntries(Object.entries(sourceStatus).filter(([key,value]) => !value.skipped || value.paused || !state.stats.sourceStatus?.[key]))}
     };
 
     if (notify && newlyMatched.length > 0) {
@@ -159,7 +166,7 @@ export async function runCheck({ notify = true } = {}) {
     }
 
     const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
-    if (due && !health.stale && !health.paused) await updateApplicantCount(due, false);
+    if (due && (!health.stale || !restHealth.stale) && !health.paused) await updateApplicantCount(due, false);
     saveState(state);
     return {
       skipped: false,

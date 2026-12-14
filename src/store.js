@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { jobRegion } from '../public/job-region.js';
 import path from 'node:path';
 import webpush from 'web-push';
 import { linkedInSearchKeyword } from './sources.js';
@@ -144,7 +145,8 @@ export async function initStore() {
 
 function trimState(state) {
   const applied = (state.jobs || []).filter((j) => ['applied','applied_before'].includes(j.status));
-  const others = (state.jobs || []).filter((j) => !['applied','applied_before'].includes(j.status)).slice(0, 250);
+  const pending = (state.jobs || []).filter(j => !['applied','applied_before'].includes(j.status));
+  const others = ['riyadh','rest','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
   return {
     ...state,
     seenIds: (state.seenIds || []).slice(-5000),

@@ -1,6 +1,7 @@
 const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
+let nextRegion = 'riyadh';
 let linkedInFailures = 0;
 let lastLinkedInRequest = 0;
 let countInFlight = false;
@@ -18,8 +19,9 @@ export function linkedInSearchKeyword(value) {
   } catch { return null; }
 }
 
-export function buildLinkedInSearchUrl(keywords) {
-  const params = new URLSearchParams({ keywords, location: 'Riyadh, Saudi Arabia', geoId: '101336206', f_TPR: 'r86400', sortBy: 'DD' });
+export function buildLinkedInSearchUrl(keywords, region = 'riyadh') {
+  const params = new URLSearchParams({ keywords, location: region === 'rest' ? 'Saudi Arabia' : 'Riyadh, Saudi Arabia', f_TPR: 'r86400', sortBy: 'DD' });
+  if (region !== 'rest') params.set('geoId', '101336206');
   return `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params}`;
 }
 
@@ -58,7 +60,7 @@ async function fetchText(url) {
   }
 }
 
-async function fetchLinkedInRiyadh(config) {
+async function fetchLinkedInRiyadh(config, region) {
   const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
   if (!phrases.length) return {paused:true};
   if (Date.now() < linkedInBackoffUntil) {
@@ -68,14 +70,15 @@ async function fetchLinkedInRiyadh(config) {
 
   if (Date.now() < linkedInNextCheck || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   linkedInNextCheck = Date.now() + 5 * 60 * 1000;
-  const location = 'Riyadh, Saudi Arabia';
+  nextRegion = region === 'riyadh' ? 'rest' : 'riyadh';
+  const location = region === 'riyadh' ? 'Riyadh, Saudi Arabia' : '';
   // One Boolean query reduces request volume; the local matcher validates titles.
   const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
   const jobs = [];
   const seen = new Set();
 
   for (const kw of queries) {
-    const url = buildLinkedInSearchUrl(kw);
+    const url = buildLinkedInSearchUrl(kw, region);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
@@ -119,6 +122,7 @@ async function fetchLinkedInRiyadh(config) {
           location: stripTags(locMatch?.[1]) || location,
           url: jobUrl,
           source: 'LinkedIn',
+          searchRegion: region,
           publishedAt: timeMatch?.[1] || new Date().toISOString()
         });
       }
@@ -163,7 +167,8 @@ async function fetchRss(feedUrl) {
 }
 
 export async function collectJobsFromSources(config) {
-  const tasks = [{ key: 'linkedin-riyadh', run: () => fetchLinkedInRiyadh(config) }];
+  const region = nextRegion;
+  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInRiyadh(config, region) }];
 
   for (const url of config.rssFeeds || []) {
     if (url.trim() && !linkedInSearchKeyword(url)) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });

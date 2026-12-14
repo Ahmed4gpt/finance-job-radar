@@ -1,3 +1,4 @@
+import { jobRegion } from './job-region.js';
 const $ = (id) => document.getElementById(id);
 
 const HANDOFF_KEY = 'finance-radar-link-mode-v2';
@@ -31,6 +32,7 @@ if (notificationJob && /^\d+$/.test(notificationJob)) {
 
 let swReg = null;
 let currentFilter = 'new';
+let currentRegion = 'riyadh';
 let latestJobsData = { jobs: [], stats: {}, pollIntervalSeconds: 30, subscriptionCount: 0 };
 
 function urlBase64ToUint8Array(base64String) {
@@ -84,7 +86,11 @@ async function restoreHistoryRecords(jobs) {
 
 function renderJobs(data) {
   latestJobsData = data;
-  const { jobs = [], stats = {}, pollIntervalSeconds = 30, subscriptionCount = 0 } = data;
+  const { jobs: allJobs = [], stats = {}, pollIntervalSeconds = 30, subscriptionCount = 0 } = data;
+  const jobs = allJobs.filter(j => jobRegion(j) === currentRegion);
+  $('regionRiyadhCount').textContent = allJobs.filter(j => jobRegion(j) === 'riyadh' && (!j.status || j.status === 'new')).length;
+  $('regionRestCount').textContent = allJobs.filter(j => jobRegion(j) === 'rest' && (!j.status || j.status === 'new')).length;
+  $('feedHeading').textContent = currentRegion === 'rest' ? 'LinkedIn Rest of Saudi Arabia' : 'LinkedIn Riyadh';
   const newJobs = jobs.filter((j) => !j.status || j.status === 'new');
   const appliedJobs = jobs.filter((j) => j.status === 'applied');
   const beforeJobs = jobs.filter(j => j.status === 'applied_before');
@@ -97,19 +103,19 @@ function renderJobs(data) {
   $('jobCount').textContent = String(newJobs.length);
 
   const sources = Object.entries(stats.sourceStatus || {});
-  const linkedIn = stats.sourceStatus?.['linkedin-riyadh'];
+  const linkedIn = stats.sourceStatus?.[currentRegion === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh'];
   const cooldown = String(linkedIn?.error || '').match(/cooling down (\d+m)/i)?.[1];
   const scanStatus = linkedIn?.paused ? 'Monitoring paused' : cooldown ? 'Rate limited · ' + cooldown : linkedIn?.skipped ? 'Waiting for scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
   const rss = sources.filter(([key]) => key.startsWith('rss:'));
   const rssErrors = rss.filter(([,value]) => !value.ok).length;
   $('statusLine').textContent = `Every ${pollIntervalSeconds}s · Last ${timeAgo(stats.lastCheckAt)} · ${subscriptionCount} device(s)`;
   $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
-  const health = stats.scanHealth || {};
+  const health = (currentRegion === 'rest' ? stats.restScanHealth : stats.scanHealth) || {};
   const sync = data.storageSync || {};
   const ping = stats.renderPing || {};
   const storageLabel = sync.mode === 'local' ? 'Local only' : sync.error ? 'Gist error' : sync.pending ? 'Gist syncing' : sync.lastWriteAt ? 'Gist saved' : sync.ready ? 'Gist loaded' : 'Gist unverified';
   $('monitorSummary').textContent = (health.paused ? 'Scan paused' : 'Last success: ' + timeAgo(health.lastSuccessAt)) + ' · ' + storageLabel;
-  $('scanLog').textContent = (stats.scanLog || []).map(e => new Date(e.at).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}) + ' · ' + String(e.type).toUpperCase() + '\n' + e.message).join('\n\n') || 'No diagnostic events recorded yet.';
+  $('scanLog').textContent = (currentRegion === 'rest' ? stats.restScanLog || [] : stats.scanLog || []).map(e => new Date(e.at).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'}) + ' · ' + String(e.type).toUpperCase() + '\n' + e.message).join('\n\n') || 'No diagnostic events recorded yet.';
   $('pingSummary').textContent = 'Last Render ping: ' + timeAgo(ping.lastPingAt) + (ping.lastPingSource ? ' (' + ping.lastPingSource + ')' : '');
   $('sourceDetails').textContent = [
     'Last successful scan: ' + (health.lastSuccessAt || 'Never'),
@@ -121,7 +127,7 @@ function renderJobs(data) {
     'Last Render ping: ' + (ping.lastPingAt || 'Never'),
     'Last identified cron-job.org ping: ' + (ping.lastCronPingAt || 'Never')
   ].join('\n') + '\n' + sources.map(([key,value],i) => {
-    const name = key === 'linkedin-riyadh' ? 'LinkedIn Riyadh' : 'RSS feed ' + (rss.findIndex(([k])=>k===key)+1);
+    const name = key === 'linkedin-riyadh' ? 'LinkedIn Riyadh' : key === 'linkedin-saudi-rest' ? 'LinkedIn Rest of Saudi Arabia' : 'RSS feed ' + (rss.findIndex(([k])=>k===key)+1);
     return name + ': ' + (value.paused ? 'Paused' : value.skipped ? 'Waiting for scan' : value.ok ? value.count + ' found' : String(value.error || 'Unavailable').replace(/https?:\/\/\S+/g,'[URL]').slice(0,160)) + (value.rejected ? ' · ' + Object.entries(value.rejected).map(([reason,count])=>reason+' '+count).join(', ') : '');
   }).join('\n');
 
@@ -137,7 +143,7 @@ function renderJobs(data) {
           ? 'No previously applied reposts yet.'
           : currentFilter === 'hidden'
           ? 'No hidden/silenced jobs.'
-          : `Watching LinkedIn Riyadh every ${pollIntervalSeconds}s. New matching roles appear here automatically.`;
+          : `Watching ${currentRegion === 'rest' ? 'the rest of Saudi Arabia' : 'Riyadh'}. New matching roles appear here automatically.`;
     list.innerHTML = `<div class="card muted">${emptyMsg}</div>`;
     return;
   }
@@ -377,10 +383,16 @@ $('settingsForm').addEventListener('submit', async (e) => {
   }
 });
 
-document.querySelectorAll('.filter-tab').forEach((tab) => {
+document.querySelectorAll('[data-region]').forEach(tab => tab.addEventListener('click', () => {
+  currentRegion = tab.dataset.region;
+  document.querySelectorAll('[data-region]').forEach(t => {t.classList.toggle('active', t === tab); t.setAttribute('aria-pressed', String(t === tab));});
+  renderJobs(latestJobsData);
+}));
+
+document.querySelectorAll('[data-filter]').forEach((tab) => {
   tab.addEventListener('click', () => {
     currentFilter = tab.dataset.filter;
-    document.querySelectorAll('.filter-tab').forEach((t) => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('[data-filter]').forEach((t) => t.classList.toggle('active', t === tab));
     renderJobs(latestJobsData);
   });
 });

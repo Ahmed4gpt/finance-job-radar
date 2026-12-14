@@ -11,3 +11,16 @@ test('search enforces Riyadh and overlapping 24-hour window', () => {
   assert.equal(url.searchParams.get('f_TPR'), 'r86400');
   assert.equal(url.searchParams.get('sortBy'), 'DD');
 });
+
+import {jobRegion} from '../public/job-region.js';
+import {matchJob} from '../src/matcher.js';
+test('country search excludes Riyadh and unknown locations while preserving title filters',()=>{
+ const cfg={includeKeywords:['Finance Manager'],excludeKeywords:[],locationKeywords:['riyadh']};
+ const job={title:'Finance Manager',searchRegion:'rest'};
+ for(const location of ['Jeddah, Saudi Arabia','Dammam, Eastern, Saudi Arabia','Al Khobar','جدة، السعودية']) {
+  assert.equal(jobRegion({...job,location}),'rest');assert.equal(matchJob({...job,location},cfg).matched,true);
+ }
+ for(const location of ['Riyadh, Saudi Arabia','الرياض','Saudi Arabia','']) assert.equal(matchJob({...job,location},cfg).matched,false);
+ assert.equal(matchJob({...job,title:'Sales Manager',location:'Jeddah'},cfg).matched,false);
+ const q=new URL(buildLinkedInSearchUrl('Finance Manager','rest'));assert.equal(q.searchParams.get('location'),'Saudi Arabia');assert.equal(q.searchParams.has('geoId'),false);
+});
