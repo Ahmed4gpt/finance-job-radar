@@ -109,7 +109,7 @@ export function matchJob(job, config) {
     return { matched: false, reason: 'no-title-match' };
   }
 
-  if (job.searchRegion === 'rest') {
+  if (job.searchRegion === 'rest' || (/^(?:saudi arabia|kingdom of saudi arabia|ksa|السعودية|المملكة العربية السعودية)$/i.test(String(job.location || '').trim()))) {
     if (jobRegion(job) !== 'rest') return {matched:false,reason:'location-mismatch'};
     return {matched:true,matchedKeyword};
   }

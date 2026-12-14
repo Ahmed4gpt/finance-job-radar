@@ -1,4 +1,4 @@
-import { jobRegion } from './job-region.js';
+import { jobRegion } from './job-region.js?v=18';
 const $ = (id) => document.getElementById(id);
 
 const HANDOFF_KEY = 'finance-radar-link-mode-v2';
