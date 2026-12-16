@@ -33,3 +33,43 @@ test('country-only locations belong to rest feed even on legacy or Riyadh-source
   assert.equal(matchJob({...job,title:'Finance Manager FP&A'},cfg).matched,false);
  }
 });
+
+import {parsePublicJobDetails, publicJobDetailUrl} from '../src/sources.js';
+test('extracts observed public job detail labels without assuming exact timestamps', () => {
+  const html = '<span class="posted-time-ago__text posted-time-ago__text--new topcard__flavor--metadata">34 minutes ago</span><span class="num-applicants__caption topcard__flavor--metadata topcard__flavor--bullet">54 applicants</span>';
+  assert.deepEqual(parsePublicJobDetails(html), {applicantCount:'54 applicants', postedLabel:'34 minutes ago'});
+  assert.deepEqual(parsePublicJobDetails('<html>Sign in to LinkedIn</html>'), {applicantCount:null, postedLabel:null});
+  assert.equal(parsePublicJobDetails('<span class="num-applicants__caption">Be among the first 25 applicants</span>').applicantCount,'Be among the first 25 applicants');
+});
+test('detail requests strip tracking and validate LinkedIn host and path', () => {
+  assert.equal(publicJobDetailUrl('https://sa.linkedin.com/jobs/view/finance-manager-4501162552?trackingId=abc'),'https://sa.linkedin.com/jobs/view/finance-manager-4501162552');
+  for (const url of ['https://www.linkedin.com.evil.com/jobs/view/123','https://www.linkedin.com/jobs/search/123','http://sa.linkedin.com/jobs/view/123','https://example.com/jobs/view/123','https://user@sa.linkedin.com/jobs/view/123']) assert.equal(publicJobDetailUrl(url),null);
+});
+
+import {collectJobsFromSources,fetchApplicantCount} from '../src/sources.js';
+test('optional details use existing scan safety window and back off after HTTP 429', async () => {
+  const realFetch = globalThis.fetch, realNow = Date.now;
+  let now = realNow(), requests = [];
+  Date.now = () => now;
+  globalThis.fetch = async (url) => {
+    requests.push(String(url));
+    if (requests.length === 1) return new Response('<li><a href="https://sa.linkedin.com/jobs/view/finance-manager-123">Job</a><h3 class="base-search-card__title">Finance Manager</h3></li>');
+    if (requests.length === 2) return new Response('<span class="posted-time-ago__text">34 minutes ago</span><span class="num-applicants__caption">54 applicants</span>');
+    return new Response('',{status:429,headers:{'Retry-After':'600'}});
+  };
+  try {
+    const cfg = {includeKeywords:['Finance Manager']};
+    const scan = await collectJobsFromSources(cfg);
+    const job = scan.sourceBatches[0].jobs[0];
+    assert.equal((await fetchApplicantCount(job,{publicDetails:true})).status,'waiting');
+    now += 61000;
+    const result = await fetchApplicantCount(job,{publicDetails:true});
+    assert.equal(result.label,'54 applicants');
+    assert.equal(result.postedLabel,'34 minutes ago');
+    assert.equal(requests[1],'https://sa.linkedin.com/jobs/view/finance-manager-123');
+    now += 61000;
+    assert.equal((await fetchApplicantCount(job,{publicDetails:true})).status,'rate-limited');
+    assert.equal((await fetchApplicantCount(job,{publicDetails:true})).status,'waiting');
+    assert.equal(requests.length,3);
+  } finally { globalThis.fetch=realFetch; Date.now=realNow; }
+});

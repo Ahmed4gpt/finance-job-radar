@@ -43,6 +43,7 @@ app.use(express.static(path.resolve(process.cwd(), 'public'), {etag:false,lastMo
 
 let isChecking = false;
 let pollTimer = null;
+let lastExperimentalDetailAt = 0;
 
 async function sendPushToAll(payloadObj) {
   if (!state.subscriptions.length) return { sent: 0, removed: 0 };
@@ -167,6 +168,18 @@ export async function runCheck({ notify = true } = {}) {
 
     const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
     if (due && (!health.stale || !restHealth.stale) && !health.paused) await updateApplicantCount(due, false);
+    // Optional: one extra detail attempt per 10 minutes at most, only in the existing safe count window.
+    // Applied counts and the search scheduler remain higher priority.
+    else if (state.config.publicJobDetails && !health.paused && Date.now()-lastExperimentalDetailAt >= 600000) {
+      const candidate = state.jobs.filter(j => j.status === 'new' && j.source === 'LinkedIn' &&
+        Date.now() - Date.parse(j.foundAt || '') < 86400000 &&
+        Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 21600000)
+        .sort((a,b) => Date.parse(b.foundAt || '') - Date.parse(a.foundAt || ''))[0];
+      if (candidate) {
+        const result = await updateApplicantCount(candidate, false);
+        if (result.status !== 'waiting') lastExperimentalDetailAt = Date.now();
+      }
+    }
     saveState(state);
     return {
       skipped: false,
@@ -212,6 +225,7 @@ app.get('/api/status', (_req, res) => {
 app.get('/api/jobs', (_req, res) => {
   res.json({
     jobs: state.jobs,
+    publicJobDetails: state.config.publicJobDetails === true,
     storageSync: getPersistenceStatus(),
     mutedCompanies: state.config.mutedCompanies || [],
     stats: state.stats,
@@ -221,7 +235,11 @@ app.get('/api/jobs', (_req, res) => {
 });
 
 async function updateApplicantCount(job, atApply) {
-  const result = await fetchApplicantCount(job);
+  const result = await fetchApplicantCount(job, {publicDetails:state.config.publicJobDetails === true});
+  if (result.postedLabel) {
+    job.publicPostedLabel = result.postedLabel;
+    job.publicPostedCheckedAt = result.postedCheckedAt;
+  }
   job.applicantCountStatus = result.status;
   if (result.status !== 'waiting') job.applicantCountAttemptAt = new Date().toISOString();
   if (result.status === 'available') {
@@ -289,6 +307,7 @@ app.post('/api/history/restore', (req, res) => {
 app.post('/api/jobs/:id/applicant-count', async (req,res) => {
   const job = state.jobs.find(j => j.id === req.params.id);
   if (!job) return res.status(404).json({error:'Job not found'});
+  if (job.status !== 'applied' && !state.config.publicJobDetails) return res.status(400).json({error:'Experimental public details disabled'});
   const result = await updateApplicantCount(job, false);
   saveState(state);
   res.json({ok:true, ...result});
@@ -344,6 +363,7 @@ app.put('/api/config', async (req, res) => {
   if (next.excludeKeywords !== undefined && (!Array.isArray(next.excludeKeywords) || next.excludeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each exclusion must be a line of up to 150 characters.'});
   state.config = {
     ...state.config,
+    publicJobDetails: typeof next.publicJobDetails === 'boolean' ? next.publicJobDetails : state.config.publicJobDetails,
     excludeKeywords: Array.isArray(next.excludeKeywords) ? normalizeJobTitles(next.excludeKeywords) : state.config.excludeKeywords,
     includeKeywords: Array.isArray(next.includeKeywords) ? normalizeJobTitles(next.includeKeywords) : state.config.includeKeywords,
     pollIntervalSeconds: Math.max(15, Number(next.pollIntervalSeconds || state.config.pollIntervalSeconds || 30)),

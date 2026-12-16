@@ -75,7 +75,11 @@
             <select id="linkMode"><option value="native" selected>LinkedIn native app (experimental)</option><option value="original">Original web link</option><option value="safari">Standalone Safari</option></select>
             <p class="small muted">Native mode attempts a LinkedIn app deep link directly. Job-specific routing is unverified on iOS. Choose Original web link to revert immediately. Saved on this device.</p>
           </div>
-          <p class="muted small">Settings version 10 · Silent scan log</p>
+          <div class="sub-box">
+            <label><input type="checkbox" id="publicJobDetails" /> Experimental LinkedIn public job details</label>
+            <p class="small muted">Show public applicant counts and reported posting age for new jobs when available. Off by default; turn off and save to restore the original scanner behavior. Counts may be unavailable or rounded by LinkedIn. Extra lookups respect the scan cooldown.</p>
+          </div>
+          <p class="muted small">Settings version 11 · Public job details</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
           <details class="sub-box small muted"><summary>Scan history log</summary><p class="small muted">Silent diagnostic history · latest 200 events. No push alerts for scan issues.</p><div id="scanLog" class="source-details" style="white-space:pre-wrap;max-height:420px;overflow:auto">Connecting...</div></details>
           <div class="sub-box small muted">
@@ -158,6 +162,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=18" type="module"></script>
+    <script src="/app.js?v=19" type="module"></script>
   </body>
 </html>

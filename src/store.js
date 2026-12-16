@@ -43,6 +43,7 @@ export function createDefaultState() {
     subscriptions: [],
     config: {
       pollIntervalSeconds: 30,
+      publicJobDetails: false,
       ...STATIC_RIYADH_CONFIG,
       mutedCompanies: [],
       rssFeeds: [],
@@ -71,6 +72,7 @@ function mergeWithDefaults(parsed) {
     vapidKeys: envVapid || (parsed?.vapidKeys?.publicKey ? parsed.vapidKeys : defaults.vapidKeys),
     config: {
       pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
+      publicJobDetails: parsed?.config?.publicJobDetails === true,
       ...STATIC_RIYADH_CONFIG,
       excludeKeywords: normalizeJobTitles(Array.isArray(parsed?.config?.excludeKeywords) ? parsed.config.excludeKeywords : DEFAULT_EXCLUDE_KEYWORDS),
       // First migration retains the expanded finance roles even if an older Gist contains the original defaults.

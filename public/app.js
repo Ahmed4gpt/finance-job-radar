@@ -153,6 +153,8 @@ function renderJobs(data) {
       const isApplied = j.status === 'applied';
       const isBefore = j.status === 'applied_before';
       const isHidden = j.status === 'hidden';
+      const publicDetails = data.publicJobDetails && j.source === 'LinkedIn' && !isHidden;
+      const checkedText = j.applicantCountCheckedAt ? ' • checked ' + timeAgo(j.applicantCountCheckedAt) : '';
       return `
       <div class="job-card">
         <a class="job-link" href="${escapeHtml(jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).href)}" target="${jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).target}" rel="noopener noreferrer">
@@ -168,8 +170,10 @@ function renderJobs(data) {
           </div>
         </a>
         ${isApplied ? `<div class="job-meta" style="margin:8px 0">At application: ${escapeHtml(j.applicantCountAtApply || 'Unavailable')}<br>Latest: ${escapeHtml(j.applicantCountCurrent || 'Unavailable')}${j.applicantCountCheckedAt ? ' • ' + timeAgo(j.applicantCountCheckedAt) : ''}${j.applicantCountStatus && j.applicantCountStatus !== 'available' ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
+        ${publicDetails && j.publicPostedLabel ? `<div class="job-meta">Posted: ${escapeHtml(j.publicPostedLabel)} (observed ${timeAgo(j.publicPostedCheckedAt)})</div>` : ''}
+        ${publicDetails && !isApplied ? `<div class="job-meta">Applicants: ${escapeHtml(j.applicantCountCurrent || 'Not available yet')}${checkedText}${j.applicantCountStatus && j.applicantCountStatus !== 'available' ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
         <div class="job-actions">
-          ${isApplied ? `<button type="button" class="action-btn" data-action="count" data-id="${escapeHtml(j.id)}">Refresh count</button>` : ''}
+          ${(isApplied || publicDetails) ? `<button type="button" class="action-btn" data-action="count" data-id="${escapeHtml(j.id)}">Refresh count</button>` : ''}
           <button type="button" class="action-btn ${isApplied ? 'is-applied' : ''}" data-action="status" data-status="${isApplied ? 'new' : 'applied'}" data-id="${escapeHtml(j.id)}">
             ${isApplied ? 'Applied ✓' : 'Mark Applied'}
           </button>
@@ -251,6 +255,7 @@ async function loadSettings() {
   if (!response.ok) throw new Error('Could not load settings');
   const cfg = await response.json();
   $('pollIntervalSeconds').value = cfg.pollIntervalSeconds ?? 30;
+  $('publicJobDetails').checked = cfg.publicJobDetails === true;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
   $('jobTitles').value = (cfg.includeKeywords || []).join('\n');
   $('excludeTitles').value = (cfg.excludeKeywords || []).join('\n');
@@ -362,6 +367,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     pollIntervalSeconds: Number($('pollIntervalSeconds').value) || 30,
+    publicJobDetails: $('publicJobDetails').checked,
     mutedCompanies: splitCsv($('mutedCompanies').value),
     includeKeywords: $('jobTitles').value.split('\n').map(s => s.trim()).filter(Boolean),
     excludeKeywords: $('excludeTitles').value.split('\n').map(s => s.trim()).filter(Boolean),

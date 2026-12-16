@@ -205,7 +205,24 @@ export function parseApplicantCount(html) {
   return /\d/.test(label) && /applicant|applied|apply/i.test(label) ? label.slice(0,100) : null;
 }
 
-export async function fetchApplicantCount(job) {
+// Guest-only metadata observed on LinkedIn's public listing, no cookies or credentials.
+export function parsePublicJobDetails(html) {
+  const posted = String(html).match(/<span[^>]*class=["'][^"']*posted-time-ago__text[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
+  const label = stripTags(posted?.[1]);
+  return {
+    applicantCount: parseApplicantCount(html),
+    postedLabel: /^(?:(?:\d+|a|an|one)\s+(?:second|minute|hour|day|week|month|year)s?\s+ago|just now)$/i.test(label) ? label : null
+  };
+}
+export function publicJobDetailUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !/^(?:www|[a-z]{2})\.linkedin\.com$/i.test(url.hostname) ||
+        url.username || url.password || url.port || !/^\/jobs\/view\/(?:[^/]+-)?\d+\/?$/.test(url.pathname)) return null;
+    return url.origin + url.pathname;
+  } catch { return null; }
+}
+export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
   const id = String(job.url || '').match(/linkedin\.com\/jobs\/view\/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)/i)?.[1];
   if (!id) return {status:'unavailable'};
   if (!countWindowOpen({now:Date.now(),lastRequest:lastLinkedInRequest,nextScan:linkedInNextCheck,backoffUntil:linkedInBackoffUntil,busy:countInFlight || searchInFlight,lastSuccessAt:lastSearchSuccessAt})) return { status: 'waiting' };
@@ -214,7 +231,8 @@ export async function fetchApplicantCount(job) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch('https://www.linkedin.com/jobs/view/' + id + '/', {signal: controller.signal, headers: {'Accept-Language':'en-US,en;q=0.9'}});
+    const url = (publicDetails && publicJobDetailUrl(job.url)) || 'https://www.linkedin.com/jobs/view/' + id + '/';
+    const res = await fetch(url, {signal: controller.signal, headers: {'Accept-Language':'en-US,en;q=0.9'}});
     if ([429,999].includes(res.status)) {
       linkedInFailures++;
       const retry = res.headers.get('retry-after');
@@ -223,8 +241,11 @@ export async function fetchApplicantCount(job) {
       return {status:'rate-limited'};
     }
     if (!res.ok) return {status:'unavailable'};
-    const label = parseApplicantCount(await res.text());
-    return label ? {status:'available', label, checkedAt:new Date().toISOString()} : {status:'unavailable'};
+    const html = await res.text();
+    const details = publicDetails ? parsePublicJobDetails(html) : {applicantCount:parseApplicantCount(html)};
+    const label = details.applicantCount;
+    const checkedAt = new Date().toISOString();
+    return {...(label ? {status:'available',label,checkedAt} : {status:'unavailable'}), ...(details.postedLabel ? {postedLabel:details.postedLabel,postedCheckedAt:checkedAt} : {})};
   } catch { return {status:'unavailable'}; }
   finally { clearTimeout(timer); countInFlight=false; }
 }
