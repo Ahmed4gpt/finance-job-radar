@@ -62,7 +62,7 @@ async function fetchText(url) {
   }
 }
 
-async function fetchLinkedInSearch(config, region) {
+async function fetchLinkedInSearch(config, region, timing) {
   const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
   if (!phrases.length) return {paused:true};
   if (Date.now() < linkedInBackoffUntil) {
@@ -87,6 +87,7 @@ async function fetchLinkedInSearch(config, region) {
     try {
       searchInFlight = true;
       lastLinkedInRequest = Date.now();
+      timing.at = lastLinkedInRequest;
       const res = await fetch(url, {
         signal: controller.signal,
         headers: {
@@ -94,11 +95,14 @@ async function fetchLinkedInSearch(config, region) {
           'Accept-Language': 'en-US,en;q=0.9'
         }
       });
+      timing.http = res.status;
       if (res.status === 429 || res.status === 999) {
         linkedInFailures += 1;
         const retryAfter = res.headers.get('retry-after');
+        timing.retryAfter = retryAfter?.slice(0,64) ?? null;
         const requested = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Math.max(0, Date.parse(retryAfter || '') - Date.now()) || 0;
         const delay = Math.max(requested, Math.min(60 * 60 * 1000, 10 * 60 * 1000 * 2 ** Math.min(linkedInFailures - 1, 3)));
+        timing.cooldownMs = delay;
         linkedInBackoffUntil = Date.now() + delay;
         throw new Error(`HTTP ${res.status} (cooling down ${Math.ceil(delay / 60000)}m)`);
       }
@@ -133,6 +137,7 @@ async function fetchLinkedInSearch(config, region) {
       healthyScans = 0;
       throw error;
     } finally {
+      timing.elapsedMs = Date.now() - timing.at;
       searchInFlight = false;
       clearTimeout(timer);
     }
@@ -176,8 +181,9 @@ async function fetchRss(feedUrl) {
 }
 
 export async function collectJobsFromSources(config) {
+  const timing = {};
   const region = 'rest';
-  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInSearch(config, region) }];
+  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInSearch(config, region, timing) }];
 
   for (const url of config.rssFeeds || []) {
     if (url.trim() && !linkedInSearchKeyword(url)) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });
@@ -219,7 +225,8 @@ export async function collectJobsFromSources(config) {
     sourceStatus['linkedin-riyadh'].count = city.length;
     sourceBatches.unshift({sourceKey:'linkedin-riyadh', jobs:city});
   }
-  return { sourceStatus, sourceBatches };
+  const measurement = timing.at ? {...timing,ok:national.ok,cards:batch ? batch.jobs.length + sourceStatus['linkedin-riyadh'].count : 0} : null;
+  return { sourceStatus, sourceBatches, measurement };
 }
 
 export function parseApplicantCount(html) {

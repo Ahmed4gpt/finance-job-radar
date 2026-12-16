@@ -1,3 +1,4 @@
+import {report} from './src/timing.js';
 import express from 'express';
 import { jobRegion } from './public/job-region.js';
 import path from 'node:path';
@@ -76,7 +77,8 @@ export async function runCheck({ notify = true } = {}) {
   if (isChecking) return { skipped: true };
   isChecking = true;
   try {
-    const { sourceStatus, sourceBatches } = await collectJobsFromSources(state.config);
+    const { sourceStatus, sourceBatches, measurement } = await collectJobsFromSources(state.config);
+    if (measurement) state.searchMeasurements = [...(state.searchMeasurements || []),measurement].slice(-3500);
     const seenSet = new Set(state.seenIds);
     const existingKeys = new Set(state.jobs.map(jobKey));
     const seededSet = new Set(state.seededSources);
@@ -199,6 +201,11 @@ function scheduleNextPoll() {
 
 app.get('/health', (_req, res) => {
   res.status(200).json({ ok: true });
+});
+
+app.get('/api/search-timing', (_req,res) => {
+  const {until,next} = searchSchedule();
+  res.json({...report(state.searchMeasurements || []),scheduledAfter:new Date(Math.max(until,next,Date.now())).toISOString()});
 });
 
 app.get('/api/status', (_req, res) => {
