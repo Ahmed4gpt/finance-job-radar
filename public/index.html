@@ -77,7 +77,7 @@
           </div>
           <div class="sub-box">
             <label><input type="checkbox" id="publicJobDetails" /> Experimental LinkedIn public job details</label>
-            <p class="small muted">Show public applicant counts and reported posting age for new jobs when available. Off by default; turn off and save to restore the original scanner behavior. Counts may be unavailable or rounded by LinkedIn. Extra lookups respect the scan cooldown.</p>
+            <p class="small muted">Enable manual details for new jobs. Refreshing a count can delay searches if LinkedIn rate limits the request. Automatic count checks are off.</p>
           </div>
           <p class="muted small">Settings version 11 · Public job details</p>
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
@@ -95,7 +95,7 @@
           </label>
 
           <label>
-            App Check Every (seconds; alternating region searches at least 5 min apart)
+            App Check Every (seconds; one Saudi-wide search every 5 min when available)
             <input type="number" id="pollIntervalSeconds" min="15" max="3600" value="30" />
           </label>
 
@@ -162,6 +162,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=19" type="module"></script>
+    <script src="/app.js?v=20" type="module"></script>
   </body>
 </html>

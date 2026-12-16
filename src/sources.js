@@ -1,7 +1,7 @@
 const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
-let nextRegion = 'riyadh';
+import { jobRegion } from '../public/job-region.js';
 let linkedInFailures = 0;
 let lastLinkedInRequest = 0;
 let countInFlight = false;
@@ -60,7 +60,7 @@ async function fetchText(url) {
   }
 }
 
-async function fetchLinkedInRiyadh(config, region) {
+async function fetchLinkedInSearch(config, region) {
   const phrases = normalizeJobTitles(Array.isArray(config.includeKeywords) ? config.includeKeywords : DEFAULT_INCLUDE_KEYWORDS);
   if (!phrases.length) return {paused:true};
   if (Date.now() < linkedInBackoffUntil) {
@@ -70,7 +70,7 @@ async function fetchLinkedInRiyadh(config, region) {
 
   if (Date.now() < linkedInNextCheck || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   linkedInNextCheck = Date.now() + 5 * 60 * 1000;
-  nextRegion = region === 'riyadh' ? 'rest' : 'riyadh';
+
   const location = region === 'riyadh' ? 'Riyadh, Saudi Arabia' : '';
   // One Boolean query reduces request volume; the local matcher validates titles.
   const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
@@ -101,7 +101,7 @@ async function fetchLinkedInRiyadh(config, region) {
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-      linkedInFailures = 0;
+
       const html = await res.text();
       if (/<(?:html|form)\b/i.test(html) && !/base-search-card__title/i.test(html)) throw new Error('Unexpected LinkedIn page; scan not verified');
       const cards = html.match(/<li[\s\S]*?<\/li>/gi) || [];
@@ -131,6 +131,7 @@ async function fetchLinkedInRiyadh(config, region) {
       clearTimeout(timer);
     }
   }
+  linkedInFailures = 0;
   lastSearchSuccessAt = new Date().toISOString();
   return jobs;
 }
@@ -167,8 +168,8 @@ async function fetchRss(feedUrl) {
 }
 
 export async function collectJobsFromSources(config) {
-  const region = nextRegion;
-  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInRiyadh(config, region) }];
+  const region = 'rest';
+  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInSearch(config, region) }];
 
   for (const url of config.rssFeeds || []) {
     if (url.trim() && !linkedInSearchKeyword(url)) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });
@@ -195,6 +196,21 @@ export async function collectJobsFromSources(config) {
     }
   });
 
+  // One national result page, two existing feed keys for history and notifications.
+  const national = sourceStatus['linkedin-saudi-rest'];
+  sourceStatus['linkedin-riyadh'] = {...national};
+  const batch = sourceBatches.find(b => b.sourceKey === 'linkedin-saudi-rest');
+  if (batch) {
+    const city = [], rest = [];
+    for (const job of batch.jobs) {
+      if (jobRegion(job) === 'riyadh') city.push({...job, searchRegion:'riyadh'});
+      else rest.push(job);
+    }
+    batch.jobs = rest;
+    national.count = rest.length;
+    sourceStatus['linkedin-riyadh'].count = city.length;
+    sourceBatches.unshift({sourceKey:'linkedin-riyadh', jobs:city});
+  }
   return { sourceStatus, sourceBatches };
 }
 
@@ -248,4 +264,26 @@ export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
     return {...(label ? {status:'available',label,checkedAt} : {status:'unavailable'}), ...(details.postedLabel ? {postedLabel:details.postedLabel,postedCheckedAt:checkedAt} : {})};
   } catch { return {status:'unavailable'}; }
   finally { clearTimeout(timer); countInFlight=false; }
+}
+
+export function searchSchedule() {
+  return { next:linkedInNextCheck, until:linkedInBackoffUntil, failures:linkedInFailures };
+}
+export function restoreSchedule(stats = {}) {
+  const saved = stats.searchSchedule;
+  if (saved) {
+    linkedInNextCheck = Number(saved.next) || 0;
+    linkedInBackoffUntil = Number(saved.until) || 0;
+    linkedInFailures = Number(saved.failures) || 0;
+    return;
+  }
+  // Upgrade from the old per-region logs without clearing an active cooldown.
+  for (const entry of [...(stats.scanLog || []), ...(stats.restScanLog || [])]) {
+    const minutes = Number(entry.message?.match(/cooling down (\d+)m/i)?.[1]);
+    const until = Date.parse(entry.at) + minutes * 60000;
+    if (until > Date.now() && until > linkedInBackoffUntil) {
+      linkedInBackoffUntil = until;
+      linkedInFailures = Math.min(4, 1 + Math.floor(Math.log2(Math.max(1, minutes/10))));
+    }
+  }
 }

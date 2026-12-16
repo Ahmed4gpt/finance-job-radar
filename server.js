@@ -4,7 +4,7 @@ import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
 import { jobKey, companyMatches, restoreHistory } from './src/history.js';
-import { collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
+import { restoreSchedule, searchSchedule, collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
 import { scanHealth, appendScanLog, classifyPing } from './src/monitor.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState, getPersistenceStatus } from './src/store.js';
 
@@ -43,7 +43,7 @@ app.use(express.static(path.resolve(process.cwd(), 'public'), {etag:false,lastMo
 
 let isChecking = false;
 let pollTimer = null;
-let lastExperimentalDetailAt = 0;
+
 
 async function sendPushToAll(payloadObj) {
   if (!state.subscriptions.length) return { sent: 0, removed: 0 };
@@ -136,6 +136,7 @@ export async function runCheck({ notify = true } = {}) {
     const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
     state.stats = {
       ...state.stats,
+      searchSchedule: searchSchedule(),
       scanHealth: health,
       restScanHealth: restHealth,
       restScanLog: restLog,
@@ -166,20 +167,6 @@ export async function runCheck({ notify = true } = {}) {
       }
     }
 
-    const due = state.jobs.filter(j => j.status === 'applied' && Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 3600000).sort((a,b) => (Date.parse(a.applicantCountAttemptAt || '') || 0) - (Date.parse(b.applicantCountAttemptAt || '') || 0))[0];
-    if (due && (!health.stale || !restHealth.stale) && !health.paused) await updateApplicantCount(due, false);
-    // Optional: one extra detail attempt per 10 minutes at most, only in the existing safe count window.
-    // Applied counts and the search scheduler remain higher priority.
-    else if (state.config.publicJobDetails && !health.paused && Date.now()-lastExperimentalDetailAt >= 600000) {
-      const candidate = state.jobs.filter(j => j.status === 'new' && j.source === 'LinkedIn' &&
-        Date.now() - Date.parse(j.foundAt || '') < 86400000 &&
-        Date.now() - (Date.parse(j.applicantCountAttemptAt || '') || 0) >= 21600000)
-        .sort((a,b) => Date.parse(b.foundAt || '') - Date.parse(a.foundAt || ''))[0];
-      if (candidate) {
-        const result = await updateApplicantCount(candidate, false);
-        if (result.status !== 'waiting') lastExperimentalDetailAt = Date.now();
-      }
-    }
     saveState(state);
     return {
       skipped: false,
@@ -240,6 +227,7 @@ async function updateApplicantCount(job, atApply) {
     job.publicPostedLabel = result.postedLabel;
     job.publicPostedCheckedAt = result.postedCheckedAt;
   }
+  state.stats.searchSchedule = searchSchedule();
   job.applicantCountStatus = result.status;
   if (result.status !== 'waiting') job.applicantCountAttemptAt = new Date().toISOString();
   if (result.status === 'available') {
@@ -272,7 +260,7 @@ app.patch('/api/jobs/:id', async (req, res) => {
     job.applicantCountAtApply = null;
     job.applicantCountAtApplyCheckedAt = null;
     saveState(state);
-    await updateApplicantCount(job, true);
+    job.applicantCountStatus = 'manual';
   }
   saveState(state);
   res.json({ ok: true, job });
@@ -345,7 +333,7 @@ app.post('/api/test-push', async (_req, res) => {
   }
   const result = await sendPushToAll({
     title: 'Finance Business Partner — Test Alert',
-    body: 'Instant 30s push alerts are active on your iPhone.',
+    body: 'Push notifications are active.',
     url: '/',
     tag: 'test-alert'
   });
@@ -383,10 +371,11 @@ app.post('/api/check-now', async (_req, res) => {
 
 async function start() {
   state = await initStore();
+  restoreSchedule(state.stats);
   webpush.setVapidDetails(VAPID_SUBJECT, state.vapidKeys.publicKey, state.vapidKeys.privateKey);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Finance Radar listening on http://0.0.0.0:${PORT} (persistence=${isGistPersistenceEnabled() ? 'gist' : 'local'})`);
-    runCheck({ notify: false })
+    runCheck({ notify: true })
       .catch((e) => console.error('Initial check error:', e))
       .finally(() => scheduleNextPoll());
   });

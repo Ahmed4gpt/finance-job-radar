@@ -104,11 +104,11 @@ function renderJobs(data) {
 
   const sources = Object.entries(stats.sourceStatus || {});
   const linkedIn = stats.sourceStatus?.[currentRegion === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh'];
-  const cooldown = String(linkedIn?.error || '').match(/cooling down (\d+m)/i)?.[1];
-  const scanStatus = linkedIn?.paused ? 'Monitoring paused' : cooldown ? 'Rate limited · ' + cooldown : linkedIn?.skipped ? 'Waiting for scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
+  const wait = Math.ceil(((stats.searchSchedule?.until || 0) - Date.now())/60000);
+  const scanStatus = linkedIn?.paused ? 'Monitoring paused' : wait > 0 ? 'Rate limited · retry in ' + wait + ' min' : linkedIn?.cooldown ? 'Waiting for next scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
   const rss = sources.filter(([key]) => key.startsWith('rss:'));
   const rssErrors = rss.filter(([,value]) => !value.ok).length;
-  $('statusLine').textContent = `Every ${pollIntervalSeconds}s · Last ${timeAgo(stats.lastCheckAt)} · ${subscriptionCount} device(s)`;
+  $('statusLine').textContent = `Saudi search · 5 min target · ${subscriptionCount} device(s)`;
   $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
   const health = (currentRegion === 'rest' ? stats.restScanHealth : stats.scanHealth) || {};
   const sync = data.storageSync || {};
@@ -169,9 +169,9 @@ function renderJobs(data) {
             <span>${isApplied && j.appliedAt ? `Applied ${timeAgo(j.appliedAt)}` : timeAgo(j.foundAt || j.publishedAt)}</span>
           </div>
         </a>
-        ${isApplied ? `<div class="job-meta" style="margin:8px 0">At application: ${escapeHtml(j.applicantCountAtApply || 'Unavailable')}<br>Latest: ${escapeHtml(j.applicantCountCurrent || 'Unavailable')}${j.applicantCountCheckedAt ? ' • ' + timeAgo(j.applicantCountCheckedAt) : ''}${j.applicantCountStatus && j.applicantCountStatus !== 'available' ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
+        ${isApplied ? `<div class="job-meta" style="margin:8px 0">${j.applicantCountAtApply ? 'At application: '+escapeHtml(j.applicantCountAtApply)+'<br>' : ''}Latest: ${escapeHtml(j.applicantCountCurrent || 'Unavailable')}${j.applicantCountCheckedAt ? ' • ' + timeAgo(j.applicantCountCheckedAt) : ''}${j.applicantCountStatus && !['manual','available'].includes(j.applicantCountStatus) ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
         ${publicDetails && j.publicPostedLabel ? `<div class="job-meta">Posted: ${escapeHtml(j.publicPostedLabel)} (observed ${timeAgo(j.publicPostedCheckedAt)})</div>` : ''}
-        ${publicDetails && !isApplied ? `<div class="job-meta">Applicants: ${escapeHtml(j.applicantCountCurrent || 'Not available yet')}${checkedText}${j.applicantCountStatus && j.applicantCountStatus !== 'available' ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
+        ${publicDetails && !isApplied ? `<div class="job-meta">Applicants: ${escapeHtml(j.applicantCountCurrent || 'Not available yet')}${checkedText}${j.applicantCountStatus && !['manual','available'].includes(j.applicantCountStatus) ? ' • ' + escapeHtml(j.applicantCountStatus) : ''}</div>` : ''}
         <div class="job-actions">
           ${(isApplied || publicDetails) ? `<button type="button" class="action-btn" data-action="count" data-id="${escapeHtml(j.id)}">Refresh count</button>` : ''}
           <button type="button" class="action-btn ${isApplied ? 'is-applied' : ''}" data-action="status" data-status="${isApplied ? 'new' : 'applied'}" data-id="${escapeHtml(j.id)}">

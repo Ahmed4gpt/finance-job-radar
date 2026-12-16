@@ -53,13 +53,16 @@ test('optional details use existing scan safety window and back off after HTTP 4
   Date.now = () => now;
   globalThis.fetch = async (url) => {
     requests.push(String(url));
-    if (requests.length === 1) return new Response('<li><a href="https://sa.linkedin.com/jobs/view/finance-manager-123">Job</a><h3 class="base-search-card__title">Finance Manager</h3></li>');
+    if (requests.length === 1) return new Response('<li><a href="https://sa.linkedin.com/jobs/view/finance-manager-123">Job</a><h3 class="base-search-card__title">Finance Manager</h3><span class="job-search-card__location">Riyadh</span></li><li><a href="https://sa.linkedin.com/jobs/view/finance-manager-456">Job</a><h3 class="base-search-card__title">Finance Manager</h3><span class="job-search-card__location">Jeddah</span></li>');
     if (requests.length === 2) return new Response('<span class="posted-time-ago__text">34 minutes ago</span><span class="num-applicants__caption">54 applicants</span>');
     return new Response('',{status:429,headers:{'Retry-After':'600'}});
   };
   try {
     const cfg = {includeKeywords:['Finance Manager']};
     const scan = await collectJobsFromSources(cfg);
+    assert.equal(requests.length,1);
+    assert.equal(new URL(requests[0]).searchParams.get('location'),'Saudi Arabia');
+    assert.deepEqual(scan.sourceBatches.map(b=>[b.sourceKey,b.jobs.map(j=>j.location)]),[['linkedin-riyadh',['Riyadh']],['linkedin-saudi-rest',['Jeddah']]]);
     const job = scan.sourceBatches[0].jobs[0];
     assert.equal((await fetchApplicantCount(job,{publicDetails:true})).status,'waiting');
     now += 61000;
@@ -72,4 +75,15 @@ test('optional details use existing scan safety window and back off after HTTP 4
     assert.equal((await fetchApplicantCount(job,{publicDetails:true})).status,'waiting');
     assert.equal(requests.length,3);
   } finally { globalThis.fetch=realFetch; Date.now=realNow; }
+});
+
+import {restoreSchedule,searchSchedule} from '../src/sources.js';
+test('restart honors prior 20 minute cooldown across both feeds',async()=>{
+  restoreSchedule({searchSchedule:{}});
+  const at = new Date().toISOString();
+  restoreSchedule({restScanLog:[{at,message:'HTTP 429 (cooling down 20m)'}]});
+  assert.equal(searchSchedule().until,Date.parse(at)+1200000);
+  const result=await collectJobsFromSources({includeKeywords:['Finance Manager']});
+  for(const key of ['linkedin-riyadh','linkedin-saudi-rest']) assert.equal(result.sourceStatus[key].cooldown,true);
+  assert.equal(result.sourceBatches.length,0);
 });
