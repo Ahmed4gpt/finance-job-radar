@@ -108,7 +108,7 @@ function renderJobs(data) {
   const scanStatus = linkedIn?.paused ? 'Monitoring paused' : wait > 0 ? 'Rate limited · retry in ' + wait + ' min' : linkedIn?.cooldown ? 'Waiting for next scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
   const rss = sources.filter(([key]) => key.startsWith('rss:'));
   const rssErrors = rss.filter(([,value]) => !value.ok).length;
-  $('statusLine').textContent = `Saudi search · 5 min target · ${subscriptionCount} device(s)`;
+  $('statusLine').textContent = `Saudi search · ${(stats.searchSchedule?.intervalMs || 300000)/60000} min target · ${subscriptionCount} device(s)`;
   $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
   const health = (currentRegion === 'rest' ? stats.restScanHealth : stats.scanHealth) || {};
   const sync = data.storageSync || {};

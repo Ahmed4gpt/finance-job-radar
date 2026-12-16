@@ -3,6 +3,8 @@ let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
 import { jobRegion } from '../public/job-region.js';
 let linkedInFailures = 0;
+let healthyScans = 0;
+const intervalMs = () => healthyScans >= 12 ? 180000 : 300000;
 let lastLinkedInRequest = 0;
 let countInFlight = false;
 let searchInFlight = false;
@@ -69,7 +71,8 @@ async function fetchLinkedInSearch(config, region) {
   }
 
   if (Date.now() < linkedInNextCheck || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
-  linkedInNextCheck = Date.now() + 5 * 60 * 1000;
+  const started = Date.now();
+  linkedInNextCheck = started + 300000;
 
   const location = region === 'riyadh' ? 'Riyadh, Saudi Arabia' : '';
   // One Boolean query reduces request volume; the local matcher validates titles.
@@ -126,12 +129,17 @@ async function fetchLinkedInSearch(config, region) {
           publishedAt: timeMatch?.[1] || new Date().toISOString()
         });
       }
+    } catch (error) {
+      healthyScans = 0;
+      throw error;
     } finally {
       searchInFlight = false;
       clearTimeout(timer);
     }
   }
   linkedInFailures = 0;
+  healthyScans = Math.min(12, healthyScans + 1);
+  linkedInNextCheck = started + intervalMs();
   lastSearchSuccessAt = new Date().toISOString();
   return jobs;
 }
@@ -250,6 +258,7 @@ export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
     const url = (publicDetails && publicJobDetailUrl(job.url)) || 'https://www.linkedin.com/jobs/view/' + id + '/';
     const res = await fetch(url, {signal: controller.signal, headers: {'Accept-Language':'en-US,en;q=0.9'}});
     if ([429,999].includes(res.status)) {
+      healthyScans = 0;
       linkedInFailures++;
       const retry = res.headers.get('retry-after');
       const delay = Math.max(/^\d+$/.test(retry || '') ? Number(retry)*1000 : Math.max(0, Date.parse(retry || '') - Date.now()) || 0, Math.min(3600000,600000 * 2 ** Math.min(linkedInFailures-1,3)));
@@ -267,13 +276,14 @@ export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
 }
 
 export function searchSchedule() {
-  return { next:linkedInNextCheck, until:linkedInBackoffUntil, failures:linkedInFailures };
+  return { next:linkedInNextCheck, until:linkedInBackoffUntil, failures:linkedInFailures, healthyScans, intervalMs:intervalMs() };
 }
 export function restoreSchedule(stats = {}) {
   const saved = stats.searchSchedule;
   if (saved) {
     linkedInNextCheck = Number(saved.next) || 0;
     linkedInBackoffUntil = Number(saved.until) || 0;
+    healthyScans = Number(saved.healthyScans) || 0;
     linkedInFailures = Number(saved.failures) || 0;
     return;
   }

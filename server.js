@@ -182,6 +182,10 @@ export async function runCheck({ notify = true } = {}) {
 function scheduleNextPoll() {
   if (pollTimer) clearTimeout(pollTimer);
   const seconds = Math.max(15, Number(state.config.pollIntervalSeconds || 30));
+  const {next,until} = searchSchedule();
+  const remaining = Math.max(next,until) - Date.now();
+  const delay = remaining > 0 && state.config.includeKeywords?.length
+    ? Math.min(seconds * 1000, remaining) : seconds * 1000;
   pollTimer = setTimeout(async () => {
     try {
       await runCheck({ notify: true });
@@ -190,7 +194,7 @@ function scheduleNextPoll() {
     } finally {
       scheduleNextPoll();
     }
-  }, seconds * 1000);
+  }, delay);
 }
 
 app.get('/health', (_req, res) => {
