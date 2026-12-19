@@ -13,6 +13,32 @@ function bars(values,labels,heat=false,max=Math.max(1,...values)){
     return '<div><b>'+n+'</b><i style="height:'+Math.round(68*ratio)+'px;background:'+color+'"></i><span>'+labels[i]+'</span></div>';
   }).join('')+'</div>';
 }
+function hourClock(hours,offset){
+  const half=hours.slice(offset,offset+12);
+  const period=offset?'PM':'AM';
+  const max=Math.max(1,...hours);
+  const point=(angle,r)=>{
+    const a=angle*Math.PI/180;
+    return [100+r*Math.sin(a),100-r*Math.cos(a)];
+  };
+  const description=half.map((n,i)=>(i||12)+' '+period+': '+n).join(', ');
+  const sectors=half.map((n,i)=>{
+    const a=i*30;
+    const [hx,hy]=point(a,89),[cx,cy]=point(a,57);
+    const fill=n?'hsl('+Math.round(47*(1-n/max))+' 92% 64%)':'#243c54';
+    const path='M'+point(a-14,74)+' A74 74 0 0 1 '+point(a+14,74)+' L'+point(a+14,40)+' A40 40 0 0 0 '+point(a-14,40)+' Z';
+    return `<g><title>${i||12} ${period} · ${n} jobs</title>
+      <path fill="${fill}" d="${path}"/>
+      <text x="${hx}" y="${hy}" fill="#d7e4f2" font-size="14">${i||12}</text>
+      <text x="${cx}" y="${cy}" fill="${n?'#101b29':'#91a7bc'}" font-size="${n>99?10:14}" font-weight="700">${n}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${description}" text-anchor="middle" dominant-baseline="central">
+    ${sectors}
+    <text x="100" y="89" font-weight="700" fill="#fff" font-size="21">${period}</text>
+    <text x="100" y="111" fill="#bdccdc" font-size="13">${sum(half)} jobs</text>
+  </svg>`;
+}
+
 function render(){
   const rows=records.filter(r=>$('area').value==='all'||r[0]==='riyadh');
   const week=bins(7),hours=bins(24),years=new Set([today().slice(0,4)]);
@@ -34,6 +60,7 @@ function render(){
   $('summary').textContent=rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
   const labels=hours.map((_,i)=>String(i).padStart(2,'0'));
   $('hours').innerHTML=[0,12].map(i=>bars(hours.slice(i,i+12),labels.slice(i,i+12),true,Math.max(1,...hours))).join('');
+  $('hourClocks').innerHTML=hourClock(hours,0)+hourClock(hours,12);
   $('basis').textContent=(sum(hours)-found-estimated)+' reported · '+estimated+' estimated from listing age · '+found+' by detection · '+(rows.length-sum(hours))+' excluded';
   $('week').innerHTML=bars(week,['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
   const previous=$('year').value;

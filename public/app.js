@@ -1,4 +1,4 @@
-import {drawAnalysis} from './analysis.js?v=1';
+import {drawAnalysis} from './analysis.js?v=2';
 import { jobRegion } from './job-region.js?v=18';
 const $ = (id) => document.getElementById(id);
 

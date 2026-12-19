@@ -346,3 +346,6 @@ textarea {
 #day {width:73%;accent-color:var(--accent)}
 #daily {font-size:12px;line-height:1.8;color:#c2d2e8;margin-top:8px}
 body:has(#analysisView:not(.hidden)) :is(.alert-card,#iosInstallBanner,.top-bar) {display:none}
+#hourClocks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:center;margin:16px 0 10px;border-top:1px solid var(--border);padding-top:12px}
+#hourClocks svg {width:100%;max-width:260px;height:auto;display:block}
+@media(max-width:370px){#hourClocks {grid-template-columns:1fr}}
