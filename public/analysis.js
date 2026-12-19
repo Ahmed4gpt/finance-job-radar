@@ -1,0 +1,95 @@
+const $=id=>document.getElementById(id);
+const names='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const colors='63d8ff ff9676 c49aff f8d15f 58d6ae ff7bb2 879fff c3e875 ffb94c 6fe2e2 e493ff ff656e'.split(' ').map(x=>'#'+x);
+const today=()=>new Date(Date.now()+10800000).toISOString().slice(0,10);
+let records=[], selected=-1, series=[], signature='';
+const bins=n=>Array(n).fill(0);
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+function bars(values,labels,heat=false,max=Math.max(1,...values)){
+  return '<div class="a-bars">'+values.map((n,i)=>{
+    const ratio=n/max;
+    const color=heat ? 'hsl('+Math.round(47*(1-ratio))+' 92% 64%)' : '#45d5ba';
+    return '<div><b>'+n+'</b><i style="height:'+Math.round(68*ratio)+'px;background:'+color+'"></i><span>'+labels[i]+'</span></div>';
+  }).join('')+'</div>';
+}
+function render(){
+  const rows=records.filter(r=>$('area').value==='all'||r[0]==='riyadh');
+  const week=bins(7),hours=bins(24),years=new Set([today().slice(0,4)]);
+  let estimated=0,found=0,dateFallback=0;
+  for(const [,d,h,k] of rows){
+    if(d){
+      week[new Date(d+'T00:00:00Z').getUTCDay()]++;
+      years.add(d.slice(0,4));
+      if(k==='fallback')dateFallback++;
+    }
+    if(h==null) continue;
+    if(k==='detected'||k==='fallback'){
+      if(!$('useFound').checked) continue;
+      found++;
+    }
+    if(k==='estimated')estimated++;
+    hours[h]++;
+  }
+  $('summary').textContent=rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
+  const labels=hours.map((_,i)=>String(i).padStart(2,'0'));
+  $('hours').innerHTML=[0,12].map(i=>bars(hours.slice(i,i+12),labels.slice(i,i+12),true,Math.max(1,...hours))).join('');
+  $('basis').textContent=(sum(hours)-found-estimated)+' reported · '+estimated+' estimated from listing age · '+found+' by detection · '+(rows.length-sum(hours))+' excluded';
+  $('week').innerHTML=bars(week,['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
+  const previous=$('year').value;
+  $('year').innerHTML=[...years].sort().reverse().map(y=>'<option>'+y+'</option>').join('');
+  if(years.has(previous)) $('year').value=previous;
+  const year=$('year').value;
+  series=names.map((_,i)=>bins(new Date(Date.UTC(+year,i+1,0)).getUTCDate()));
+  for(const [,d] of rows) if(d.startsWith(year+'-')) series[+d.slice(5,7)-1][+d.slice(8)]++;
+  plot();
+}
+function plot(){
+  if(!series.length)return;
+  const day=+$('day').value;
+  $('dayLabel').textContent='Day '+day;
+  const active=i=>selected<0||selected===i;
+  $('months').innerHTML=names.map((m,i)=>'<button style="--ink:'+colors[i]+'" aria-pressed="'+active(i)+'" data-month="'+i+'">'+m+' <b>'+sum(series[i])+'</b></button>').join('');
+  $('daily').textContent=names.map((m,i)=>active(i)&&series[i][day-1]!=null?m+' '+series[i][day-1]:'').filter(Boolean).join('  ·  ') || 'No such date';
+  const canvas=$('trend'),w=canvas.clientWidth,h=212;
+  if(!w)return;
+  const scale=window.devicePixelRatio||1;
+  canvas.width=w*scale;canvas.height=h*scale;
+  const c=canvas.getContext('2d');c.scale(scale,scale);
+  const peak=Math.max(1,...series.filter((_,i)=>active(i)).flat()),step=Math.ceil(peak/4),max=step*Math.ceil(peak/step);
+  const x=i=>28+(w-40)*i/30,y=n=>182-159*n/max;
+  c.font='11px system-ui';c.fillStyle='#b6c8dc';c.textAlign='right';
+  for(let n=0;n<=max;n+=step){
+    c.fillText(n,21,y(n)+4);c.fillStyle='#29415b';c.fillRect(28,y(n),w-40,1);c.fillStyle='#b6c8dc';
+  }
+  c.textAlign='center';
+  for(let i=0;i<=30;i+=w<450?3:2)c.fillText(i+1,x(i),202);
+  c.fillStyle='#7390a9';c.fillRect(x(day-1),15,1,170);
+  for(const [m,a] of series.entries()){
+    if(!active(m)||(!sum(a)&&selected<0))continue;
+    c.beginPath();c.moveTo(x(0),y(a[0]));
+    for(let i=1;i<a.length;i++){
+      const mid=(x(i-1)+x(i))/2;
+      c.bezierCurveTo(mid,y(a[i-1]),mid,y(a[i]),x(i),y(a[i]));
+    }
+    c.strokeStyle=c.fillStyle=colors[m];c.lineWidth=2;c.stroke();
+    a.forEach((v,i)=>{if(v||day===i+1){c.beginPath();c.arc(x(i),y(v),day===i+1?4:2.5,0,Math.PI*2);c.fill();}});
+  }
+  if(!series.some((a,i)=>active(i)&&sum(a))){c.fillStyle='#c8d5e4';c.fillText('No matches in this period',w/2,94);}
+}
+$('day').value=+today().slice(8);
+$('day').oninput=plot;
+$('trend').onclick=e=>{$('day').value=1+Math.round((e.offsetX-28)*30/(e.currentTarget.clientWidth-40));plot();};
+$('months').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.dataset.month;selected=selected===i?-1:i;plot();
+  $('months').children[i].focus({preventScroll:true});
+};
+for(const id of ['area','year','useFound']) $(id).onchange=render;
+window.addEventListener('resize',plot);
+export function drawAnalysis(rows){
+  if(!Array.isArray(rows))return;
+  const key=today()+JSON.stringify(rows);
+  if(signature===key){if($('trend').width!==Math.floor($('trend').clientWidth*(window.devicePixelRatio||1)))plot();return;}
+  signature=key;records=rows;render();
+}

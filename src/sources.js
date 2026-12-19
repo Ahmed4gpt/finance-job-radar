@@ -118,6 +118,7 @@ async function fetchLinkedInSearch(config, region, timing) {
         const companyMatch = card.match(/class=["'][^"']*base-search-card__subtitle[^"']*["'][^>]*>([\s\S]*?)<\/h4>/i);
         const locMatch = card.match(/class=["'][^"']*job-search-card__location[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);
         const timeMatch = card.match(/<time[^>]*datetime=["']([^"']+)["']/i);
+        const age = stripTags(card.match(/<time\b[^>]*>([\s\S]*?)<\/time>/i)?.[1]);
         const jobUrl = hrefMatch?.[1];
         const title = stripTags(titleMatch?.[1]);
         if (!jobUrl || !title || seen.has(jobUrl)) continue;
@@ -130,6 +131,8 @@ async function fetchLinkedInSearch(config, region, timing) {
           url: jobUrl,
           source: 'LinkedIn',
           searchRegion: region,
+          ...(age ? {publicPostedLabel:age.slice(0,60),publicPostedCheckedAt:new Date().toISOString()} : {}),
+          hasPostingTime: Boolean(timeMatch?.[1]?.includes('T')),
           publishedAt: timeMatch?.[1] || new Date().toISOString()
         });
       }

@@ -1,3 +1,4 @@
+import {remember} from './src/analysis.js';
 import {report} from './src/timing.js';
 import express from 'express';
 import { jobRegion } from './public/job-region.js';
@@ -32,12 +33,12 @@ app.use((req,res,next) => {
 });
 // Always revalidate application HTML and scripts, including installed iPhone PWAs.
 app.use((req,res,next) => {
-  if (req.path === '/' || req.path === '/index.html' || req.path === '/settings' || req.path === '/asher' || req.path.endsWith('.js') || req.path.startsWith('/api/')) {
+  if (req.path === '/' || req.path === '/index.html' || req.path === '/settings' || req.path === '/analysis' || req.path === '/asher' || req.path.endsWith('.js') || req.path.startsWith('/api/')) {
     res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
   }
   next();
 });
-app.get(['/settings','/asher'], (_req,res) => res.sendFile(path.resolve(process.cwd(),'public/index.html')));
+app.get(['/settings','/analysis','/asher'], (_req,res) => res.sendFile(path.resolve(process.cwd(),'public/index.html')));
 app.use(express.static(path.resolve(process.cwd(), 'public'), {etag:false,lastModified:false,setHeaders(res,file) {
   if (/\.(html|js)$/.test(file)) res.setHeader('Cache-Control','no-store, max-age=0, must-revalidate');
 }}));
@@ -105,6 +106,7 @@ export async function runCheck({ notify = true } = {}) {
           matchedKeyword: res.matchedKeyword,
           foundAt: new Date().toISOString()
         };
+        remember(state,[entry]);
         state.jobs.unshift(entry);
         existingKeys.add(jobKey(entry));
         // Only push-alert for jobs discovered after a source's initial baseline seed
@@ -223,6 +225,7 @@ app.get('/api/status', (_req, res) => {
 app.get('/api/jobs', (_req, res) => {
   res.json({
     jobs: state.jobs,
+    analysis: Object.values(state.analysisLedger || {}),
     publicJobDetails: state.config.publicJobDetails === true,
     storageSync: getPersistenceStatus(),
     mutedCompanies: state.config.mutedCompanies || [],
@@ -237,6 +240,7 @@ async function updateApplicantCount(job, atApply) {
   if (result.postedLabel) {
     job.publicPostedLabel = result.postedLabel;
     job.publicPostedCheckedAt = result.postedCheckedAt;
+    remember(state,[job]);
   }
   state.stats.searchSchedule = searchSchedule();
   job.applicantCountStatus = result.status;
@@ -299,7 +303,7 @@ app.post('/api/mute-company', (req, res) => {
 app.post('/api/history/restore', (req, res) => {
   if (!Array.isArray(req.body?.jobs)) return res.status(400).json({error:'Jobs array required'});
   const restored = restoreHistory(state, req.body.jobs);
-  if (restored) saveState(state);
+  if (restored) { remember(state,state.jobs); saveState(state); }
   res.json({ok:true, restored});
 });
 
@@ -382,6 +386,7 @@ app.post('/api/check-now', async (_req, res) => {
 
 async function start() {
   state = await initStore();
+  remember(state,state.jobs);
   restoreSchedule(state.stats);
   webpush.setVapidDetails(VAPID_SUBJECT, state.vapidKeys.publicKey, state.vapidKeys.privateKey);
   app.listen(PORT, '0.0.0.0', () => {

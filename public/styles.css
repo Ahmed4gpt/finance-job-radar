@@ -325,3 +325,24 @@ textarea {
 .filter-tab { min-width: 0; }
 .job-actions { flex-wrap: wrap; }
 @media (max-width: 420px) { .filter-tab { flex: 1 1 42%; } }
+
+/* Posting analysis */
+#analysisView {font-variant-numeric:tabular-nums}
+.a-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#analysisView select,#months button {color:var(--text);background:#162c43;border:1px solid #34506b;border-radius:9px;padding:9px;font:inherit;font-size:13px}
+#summary {margin:8px 0 14px}
+#analysisView .muted {line-height:1.5}
+.a-bars {display:flex;gap:4px;margin:10px 0 8px}
+.a-bars div {display:flex;align-items:center;flex-direction:column;justify-content:end;flex:1;min-width:0;font-size:11px;gap:4px}
+.a-bars i {width:80%;max-width:36px;border-radius:4px 4px 1px 1px}
+.a-bars span {border-top:1px solid #40536c;width:100%;padding-top:5px;color:#bacadb;text-align:center}
+.a-toggle {display:flex;align-items:center;gap:7px;font-size:12px;color:#c9d7e6;margin-top:10px}
+.a-toggle input {width:17px;height:17px;accent-color:#10b981;flex:none}
+#months {display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:12px}
+#months button {color:var(--ink);padding:8px 0;font-size:12px;border-color:transparent}
+#months button[aria-pressed=false] {opacity:.54}
+#months:has([aria-pressed=false]) button[aria-pressed=true] {border-color:var(--ink)}
+#trend {width:100%;height:212px;display:block;cursor:crosshair}
+#day {width:73%;accent-color:var(--accent)}
+#daily {font-size:12px;line-height:1.8;color:#c2d2e8;margin-top:8px}
+body:has(#analysisView:not(.hidden)) :is(.alert-card,#iosInstallBanner,.top-bar) {display:none}
