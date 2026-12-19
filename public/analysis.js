@@ -40,7 +40,7 @@ function hourClock(hours,offset){
 }
 
 function render(){
-  const rows=records.filter(r=>$('area').value==='all'||r[0]==='riyadh');
+  const rows=records.filter(r=>$('area').value==='all'||r[0]===$('area').value);
   const week=bins(7),hours=bins(24),years=new Set([today().slice(0,4)]);
   let estimated=0,found=0,dateFallback=0;
   for(const [,d,h,k] of rows){
