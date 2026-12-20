@@ -42,6 +42,8 @@ function hourClock(hours,offset){
 function render(){
   const rows=records.filter(r=>$('area').value==='all'||r[0]===$('area').value);
   const week=bins(7),hours=bins(24),years=new Set([today().slice(0,4)]);
+  const localDay=today(), todayOnly=$('hourPeriod').value==='today';
+  let inPeriod=0;
   let estimated=0,found=0,dateFallback=0;
   for(const [,d,h,k] of rows){
     if(d){
@@ -49,6 +51,8 @@ function render(){
       years.add(d.slice(0,4));
       if(k==='fallback')dateFallback++;
     }
+    if(todayOnly && d!==localDay) continue;
+    inPeriod++;
     if(h==null) continue;
     if(k==='detected'||k==='fallback'){
       if(!$('useFound').checked) continue;
@@ -57,11 +61,12 @@ function render(){
     if(k==='estimated')estimated++;
     hours[h]++;
   }
-  $('summary').textContent=rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
+  $('hourTotal').textContent=(todayOnly?'Today':'All time')+' · '+inPeriod+(inPeriod===1?' match':' matches')+' · Riyadh time (UTC+3)';
+  $('summary').textContent='All time · '+rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
   const labels=hours.map((_,i)=>String(i).padStart(2,'0'));
   $('hours').innerHTML=[0,12].map(i=>bars(hours.slice(i,i+12),labels.slice(i,i+12),true,Math.max(1,...hours))).join('');
   $('hourClocks').innerHTML=hourClock(hours,0)+hourClock(hours,12);
-  $('basis').textContent=(sum(hours)-found-estimated)+' reported · '+estimated+' estimated from listing age · '+found+' by detection · '+(rows.length-sum(hours))+' excluded';
+  $('basis').textContent=(sum(hours)-found-estimated)+' reported · '+estimated+' estimated from listing age · '+found+' by detection · '+(inPeriod-sum(hours))+' excluded';
   $('week').innerHTML=bars(week,['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
   const previous=$('year').value;
   $('year').innerHTML=[...years].sort().reverse().map(y=>'<option>'+y+'</option>').join('');
@@ -112,7 +117,7 @@ $('months').onclick=e=>{
   const i=+b.dataset.month;selected=selected===i?-1:i;plot();
   $('months').children[i].focus({preventScroll:true});
 };
-for(const id of ['area','year','useFound']) $(id).onchange=render;
+for(const id of ['area','year','useFound','hourPeriod']) $(id).onchange=render;
 window.addEventListener('resize',plot);
 export function drawAnalysis(rows){
   if(!Array.isArray(rows))return;

@@ -130,7 +130,8 @@
         <div class="a-head"><h2>Analysis</h2><select id="area" aria-label="Analysis region"><option value="all">All Saudi Arabia</option><option value="riyadh">Riyadh only</option><option value="rest">Rest of Saudi Arabia</option></select></div>
         <p id="summary" class="muted" aria-live="polite">Loading matches…</p>
         <section class="card">
-          <div class="a-head"><h2>Hour of day</h2><span class="muted small">Riyadh · UTC+3</span></div>
+          <div class="a-head"><h2>Hour of day</h2><select id="hourPeriod" aria-label="Hourly charts date range"><option value="all">All time</option><option value="today">Today</option></select></div>
+          <p id="hourTotal" class="muted small" aria-live="polite"></p>
           <div id="hours"></div>
           <div id="hourClocks"></div>
           <p class="muted small" id="basis"></p>
@@ -152,6 +153,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=24" type="module"></script>
+    <script src="/app.js?v=25" type="module"></script>
   </body>
 </html>
