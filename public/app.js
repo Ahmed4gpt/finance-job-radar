@@ -85,7 +85,41 @@ async function restoreHistoryRecords(jobs) {
   return res.json();
 }
 
+let currentRegistration = '';
+function syncAlerts() {
+  (navigator.serviceWorker.controller || swReg?.active)?.postMessage({type:'register-alerts'});
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange',syncAlerts);
+  navigator.serviceWorker.addEventListener('message',event => {
+    if (event.data?.type === 'alert-registration') {
+      currentRegistration = event.data.id;
+      renderDelivery(latestJobsData.delivery);
+    }
+  });
+}
+function renderDelivery(delivery) {
+  if (!delivery || !$('alertLog')) return;
+  const label = id => (id === currentRegistration ? 'This device · ' : '') + id.slice(0,8);
+  const time = at => new Date(at).toLocaleString('en-GB',{timeZone:'Asia/Riyadh'});
+  const lines = delivery.registrations.map(r => label(r.id)+' · '+(r.ready ? 'Receipts enabled' : 'Awaiting app update'));
+  if (!lines.length) lines.push('No active registrations');
+  if (!delivery.alerts.length) lines.push('No new alerts recorded yet.');
+  for (const a of delivery.alerts) {
+    lines.push('',a.title+' · '+a.company,'Detected '+time(a.foundAt));
+    if (!a.devices.length) lines.push('No registration at detection');
+    for (const d of a.devices) {
+      lines.push(label(d.id)+' · '+d.status);
+      d.attempts.forEach((t,i) => lines.push((i ? 'Retry ' : 'Sent ')+time(t.sentAt)
+        +(t.acceptedAt ? ' · Accepted '+time(t.acceptedAt) : t.error ? ' · Error '+t.error : '')));
+      if (d.ackAt) lines.push('Display confirmed '+time(d.ackAt));
+    }
+  }
+  $('alertLog').textContent = lines.join('\n');
+}
+
 function renderJobs(data) {
+  renderDelivery(data.delivery);
   latestJobsData = data;
   if (!$('analysisView').classList.contains('hidden')) drawAnalysis(data.analysis);
   const { jobs: allJobs = [], stats = {}, pollIntervalSeconds = 30, subscriptionCount = 0 } = data;
@@ -110,7 +144,7 @@ function renderJobs(data) {
   const scanStatus = linkedIn?.paused ? 'Monitoring paused' : wait > 0 ? 'Rate limited · retry in ' + wait + ' min' : linkedIn?.cooldown ? 'Waiting for next scan' : linkedIn?.ok ? 'LinkedIn · ' + linkedIn.count + ' found' : linkedIn ? 'LinkedIn error' : 'Connecting';
   const rss = sources.filter(([key]) => key.startsWith('rss:'));
   const rssErrors = rss.filter(([,value]) => !value.ok).length;
-  $('statusLine').textContent = `Saudi search · ${(stats.searchSchedule?.intervalMs || 300000)/60000} min target · ${subscriptionCount} device(s)`;
+  $('statusLine').textContent = `Saudi search · ${(stats.searchSchedule?.intervalMs || 300000)/60000} min target · ${subscriptionCount} registration(s)`;
   $('sourceSummary').textContent = scanStatus + (rss.length ? ` · RSS ${rss.length-rssErrors}/${rss.length}` : '');
   const health = (currentRegion === 'rest' ? stats.restScanHealth : stats.scanHealth) || {};
   const sync = data.storageSync || {};
@@ -217,13 +251,14 @@ async function updatePushUi() {
   swReg = await navigator.serviceWorker.register('/sw.js');
   const existing = await swReg.pushManager.getSubscription();
   if (existing) {
+    syncAlerts();
     $('alertStateTitle').textContent = 'Alerts Active';
     $('alertStateSub').textContent = 'Lock-screen push notifications enabled.';
     $('enableAlertsBtn').textContent = 'Re-sync';
     $('testAlertBtn').classList.remove('hidden');
   } else {
     $('alertStateTitle').textContent = 'Alerts Not Enabled';
-    $('alertStateSub').textContent = 'Tap Enable Alerts to receive Riyadh LinkedIn pushes.';
+    $('alertStateSub').textContent = 'Tap Enable Alerts to receive Saudi LinkedIn alerts.';
   }
 }
 
@@ -275,7 +310,7 @@ $('enableAlertsBtn').addEventListener('click', enableAlerts);
 $('testAlertBtn').addEventListener('click', async () => {
   const res = await fetch('/api/test-push', { method: 'POST' });
   const data = await res.json();
-  $('alertStateSub').textContent = res.ok ? `Test sent to ${data.sent} device(s).` : data.error;
+  $('alertStateSub').textContent = res.ok ? `Test sent to ${data.sent} registration(s).` : data.error;
 });
 
 $('checkNowBtn').addEventListener('click', async () => {

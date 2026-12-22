@@ -1,3 +1,4 @@
+import {enqueue, history, acknowledge, dispatch, registrationId} from './src/alerts.js';
 import {remember} from './src/analysis.js';
 import {report} from './src/timing.js';
 import express from 'express';
@@ -151,27 +152,11 @@ export async function runCheck({ notify = true } = {}) {
       sourceStatus: {...state.stats.sourceStatus, ...Object.fromEntries(Object.entries(sourceStatus).filter(([key,value]) => !value.skipped || value.paused || !state.stats.sourceStatus?.[key]))}
     };
 
-    if (notify && newlyMatched.length > 0) {
-      if (newlyMatched.length === 1) {
-        const j = newlyMatched[0];
-        await sendPushToAll({
-          title: `${j.title}`,
-          body: `${j.company} • ${j.location} (${j.source})`,
-          url: j.url,
-          tag: j.id
-        });
-      } else {
-        const first = newlyMatched[0];
-        await sendPushToAll({
-          title: `${newlyMatched.length} New Finance Roles`,
-          body: `${first.title} at ${first.company} + ${newlyMatched.length - 1} more`,
-          url: '/',
-          tag: `batch-${Date.now()}`
-        });
-      }
-    }
-
-    saveState(state);
+    if (notify && newlyMatched.length) {
+      enqueue(state,newlyMatched);
+      saveState(state);
+      flushAlerts();
+    } else saveState(state);
     return {
       skipped: false,
       newMatches: newlyMatched.length,
@@ -224,6 +209,7 @@ app.get('/api/status', (_req, res) => {
 
 app.get('/api/jobs', (_req, res) => {
   res.json({
+    delivery: history(state),
     jobs: state.jobs,
     analysis: Object.values(state.analysisLedger || {}),
     publicJobDetails: state.config.publicJobDetails === true,
@@ -384,6 +370,26 @@ app.post('/api/check-now', async (_req, res) => {
   res.json(result);
 });
 
+function flushAlerts() {
+  dispatch(state,(...args) => webpush.sendNotification(...args),saveState)
+    .catch(() => console.error('Alert dispatch failed'));
+}
+
+app.post('/api/alerts/register', (req,res) => {
+  const sub = state.subscriptions.find(s => s.endpoint === req.body?.endpoint);
+  if (!sub) return res.sendStatus(404);
+  if (!sub.receipts) {
+    sub.receipts = true;
+    saveState(state);
+  }
+  res.json({id:registrationId(sub)});
+});
+
+app.post('/api/alerts/ack', (req,res) => {
+  if (acknowledge(state,req.body?.token)) saveState(state);
+  res.sendStatus(204);
+});
+
 async function start() {
   state = await initStore();
   remember(state,state.jobs);
@@ -391,6 +397,8 @@ async function start() {
   webpush.setVapidDetails(VAPID_SUBJECT, state.vapidKeys.publicKey, state.vapidKeys.privateKey);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Finance Radar listening on http://0.0.0.0:${PORT} (persistence=${isGistPersistenceEnabled() ? 'gist' : 'local'})`);
+    flushAlerts();
+    setInterval(flushAlerts, 5000);
     runCheck({ notify: true })
       .catch((e) => console.error('Initial check error:', e))
       .finally(() => scheduleNextPoll());

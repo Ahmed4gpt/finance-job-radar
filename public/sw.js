@@ -1,9 +1,44 @@
+const pending = new Map();
+function post(path, body) {
+  return fetch('/api/alerts/' + path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+}
+async function registerReceipts(client) {
+  const sub = await self.registration.pushManager.getSubscription();
+  if (!sub) return;
+  const response = await post('register',{endpoint:sub.endpoint});
+  if (response.ok && client) client.postMessage({type:'alert-registration',id:(await response.json()).id});
+}
+self.addEventListener('message',event => {
+  if (event.data?.type === 'register-alerts') event.waitUntil(registerReceipts(event.source).catch(() => {}));
+});
+
+async function showAlert(data) {
+  const marker = '/alert-receipt/' + encodeURIComponent(data.token);
+  let cache;
+  if (data.token) {
+    try { cache = await caches.open('alert-receipts-v1'); } catch {}
+  }
+  if (!cache || !await cache.match(marker).catch(() => false)) {
+    await self.registration.showNotification(data.title, {
+      body:data.body, icon:'/icon-192-violet.png', badge:'/icon-192-violet.png',
+      tag:data.tag, renotify:!data.retry, data:{url:data.url || '/'}
+    });
+    if (cache) {
+      try {
+        await cache.put(marker,new Response('1'));
+        const keys = await cache.keys();
+        await Promise.all(keys.slice(0,-128).map(key => cache.delete(key)));
+      } catch {}
+    }
+  }
+  if (data.token) await post('ack',{token:data.token}).catch(() => {});
+}
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(Promise.all([self.clients.claim(),registerReceipts().catch(() => {})]));
 });
 
 self.addEventListener('push', (event) => {
@@ -19,16 +54,11 @@ self.addEventListener('push', (event) => {
     if (event.data) data.body = event.data.text();
   }
 
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '/icon-192-violet.png',
-      badge: '/icon-192-violet.png',
-      tag: data.tag,
-      renotify: true,
-      data: { url: data.url || '/' }
-    })
-  );
+  if (!data.token) return event.waitUntil(showAlert(data));
+  if (!pending.has(data.token)) {
+    pending.set(data.token,showAlert(data).finally(() => pending.delete(data.token)));
+  }
+  return event.waitUntil(pending.get(data.token));
 });
 
 // The same job-specific scheme confirmed working in the iPhone feed.
