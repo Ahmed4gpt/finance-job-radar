@@ -9,6 +9,7 @@ export function enqueue(state, jobs) {
   for (const job of jobs) {
     const key = jobKey(job);
     if (state.alerts.some(a => a.key === key)) continue;
+    job.badgeKey = key;
     state.alerts.unshift({key, title:job.title, company:job.company, foundAt:job.foundAt,
       devices:[...new Set(state.subscriptions.map(registrationId))].map(id => ({
         id, token:randomUUID(), attempts:[], status:'queued'
@@ -60,7 +61,7 @@ export async function dispatch(state, send, save, now = Date.now()) {
       d.attempts.push(attempt);
       d.status = 'sending';
       const payload = JSON.stringify({title:job.title,body:job.company+' • '+job.location+' ('+job.source+')',
-        url:job.url,tag:a.key,token:d.token,retry:!!last});
+        url:job.url,badgeKey:job.badgeKey,tag:a.key,token:d.token,retry:!!last});
       work.push(async () => {
         let status = 'unconfirmed';
         try {

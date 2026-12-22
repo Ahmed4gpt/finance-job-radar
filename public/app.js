@@ -85,6 +85,39 @@ async function restoreHistoryRecords(jobs) {
   return res.json();
 }
 
+let badgeSnapshot;
+function sendBadge(message) {
+  const worker = navigator.serviceWorker?.controller || swReg?.active;
+  if (worker && message) worker.postMessage(message);
+}
+function syncBadge(jobs,started) {
+  const active = [], closed = [];
+  for (const job of jobs) {
+    if (!job.badgeKey) continue;
+    if (job.status === 'new' && jobRegion(job) !== 'unknown') active.push(job.badgeKey);
+    else closed.push(job.badgeKey);
+  }
+  badgeSnapshot = {type:'badge-feed',active,closed,started};
+  sendBadge(badgeSnapshot);
+}
+let unseenKeys = new Set();
+function showUnseen() {
+  for (const label of document.querySelectorAll('[data-unseen]')) {
+    label.hidden = !unseenKeys.has(label.dataset.unseen);
+  }
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange',() => sendBadge(badgeSnapshot));
+  navigator.serviceWorker.addEventListener('message',event => {
+    if (event.data?.type !== 'badge-state') return;
+    unseenKeys = new Set(event.data.keys);
+    showUnseen();
+  });
+  document.addEventListener('visibilitychange',() => {
+    if (document.visibilityState === 'visible') refreshJobs().catch(() => {});
+  });
+}
+
 let currentRegistration = '';
 function syncAlerts() {
   (navigator.serviceWorker.controller || swReg?.active)?.postMessage({type:'register-alerts'});
@@ -193,8 +226,8 @@ function renderJobs(data) {
       const checkedText = j.applicantCountCheckedAt ? ' • checked ' + timeAgo(j.applicantCountCheckedAt) : '';
       return `
       <div class="job-card">
-        <a class="job-link" href="${escapeHtml(jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).href)}" target="${jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).target}" rel="noopener noreferrer">
-          <div class="job-title">${escapeHtml(j.title)}</div>
+        <a class="job-link" data-badge-key="${escapeHtml(j.badgeKey)}" href="${escapeHtml(jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).href)}" target="${jobLinkAttributes(j.url, linkMode, isIphoneOrIpad()).target}" rel="noopener noreferrer">
+          <div class="job-title"><small data-unseen="${escapeHtml(j.badgeKey)}" hidden style="color:#f35c67">● Unseen · </small>${escapeHtml(j.title)}</div>
           <div class="job-meta">
             <span>${escapeHtml(j.company)}</span>
             <span>• ${escapeHtml(j.location)}</span>
@@ -224,12 +257,18 @@ function renderJobs(data) {
       </div>`;
     })
     .join('');
+  showUnseen();
 }
 
+let feedVersion = 0;
 async function refreshJobs() {
+  const version = ++feedVersion;
+  const started = Date.now();
   const res = await fetch('/api/jobs');
   if (!res.ok) return;
   const data = await res.json();
+  if (version !== feedVersion) return;
+  syncBadge(data.jobs || [],started);
   backupHistory(data.jobs || []);
   renderJobs(data);
 }
@@ -405,6 +444,8 @@ document.querySelectorAll('[data-filter]').forEach((tab) => {
 });
 
 $('jobsList').addEventListener('click', async (e) => {
+  const key = e.target.closest('a[data-badge-key]')?.dataset.badgeKey;
+  if (key) sendBadge({type:'badge-open',key});
   const btn = e.target.closest('button[data-action]');
   if (!btn) return;
   btn.disabled = true;

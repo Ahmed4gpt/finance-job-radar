@@ -1,3 +1,57 @@
+// The worker owns this installation's count. Serialize push, tap and feed events
+// so two simultaneous pushes cannot overwrite each other's cache changes.
+let badgeQueue = Promise.resolve();
+let badgeState;
+function updateBadge(change) {
+  badgeQueue = badgeQueue.then(async () => {
+    let cache;
+    try {
+      cache = await caches.open('finance-badge-v1');
+      if (!badgeState) badgeState = await (await cache.match('/badge-state'))?.json();
+    } catch {}
+    badgeState ||= {unread:[],seen:[]};
+    const unread = new Map(badgeState.unread);
+    const seen = new Set(badgeState.seen);
+    const markSeen = key => {
+      unread.delete(key);
+      seen.add(key);
+    };
+    const add = key => {
+      if (key && !seen.has(key) && !unread.has(key)) unread.set(key,Date.now());
+    };
+    if (change.type === 'badge-open') markSeen(change.key);
+    if (change.type === 'badge-push') add(change.key);
+    if (change.type === 'badge-feed') {
+      const active = new Set(change.active);
+      for (const key of active) add(key);
+      for (const key of change.closed) markSeen(key);
+      // A feed request started before a push can return an older snapshot.
+      for (const [key,added] of unread) {
+        if (!active.has(key) && added < change.started) unread.delete(key);
+      }
+    }
+    const next = {unread:[...unread],seen:[...seen].slice(-1600)};
+    if (JSON.stringify(next) !== JSON.stringify(badgeState)) {
+      badgeState = next;
+      try { await cache?.put('/badge-state',new Response(JSON.stringify(next))); } catch {}
+    }
+    try {
+      if (unread.size) await self.navigator.setAppBadge?.(unread.size);
+      else await self.navigator.clearAppBadge?.();
+    } catch {}
+    const message = {type:'badge-state',keys:[...unread.keys()]};
+    const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for (const client of windows) client.postMessage(message);
+  }).catch(() => {});
+  return badgeQueue;
+}
+self.addEventListener('message',event => {
+  const change = event.data;
+  if (change?.type === 'badge-feed' || change?.type === 'badge-open') {
+    event.waitUntil(updateBadge(change));
+  }
+});
+
 const pending = new Map();
 function post(path, body) {
   return fetch('/api/alerts/' + path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -21,7 +75,7 @@ async function showAlert(data) {
   if (!cache || !await cache.match(marker).catch(() => false)) {
     await self.registration.showNotification(data.title, {
       body:data.body, icon:'/icon-192-violet.png', badge:'/icon-192-violet.png',
-      tag:data.tag, renotify:!data.retry, data:{url:data.url || '/'}
+      tag:data.tag, renotify:!data.retry, data:{badgeKey:data.badgeKey,url:data.url || '/'}
     });
     if (cache) {
       try {
@@ -56,7 +110,8 @@ self.addEventListener('push', (event) => {
 
   if (!data.token) return event.waitUntil(showAlert(data));
   if (!pending.has(data.token)) {
-    pending.set(data.token,showAlert(data).finally(() => pending.delete(data.token)));
+    const badge = data.badgeKey ? updateBadge({type:'badge-push',key:data.badgeKey}) : null;
+    pending.set(data.token,Promise.all([showAlert(data),badge]).finally(() => pending.delete(data.token)));
   }
   return event.waitUntil(pending.get(data.token));
 });
@@ -94,5 +149,8 @@ async function handleNotificationClick(targetUrl) {
 }
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(handleNotificationClick(event.notification.data?.url || '/'));
+  const {url,badgeKey} = event.notification.data || {};
+  const opening = handleNotificationClick(url || '/');
+  const reading = badgeKey ? updateBadge({type:'badge-open',key:badgeKey}) : null;
+  event.waitUntil(Promise.all([opening,reading]));
 });
