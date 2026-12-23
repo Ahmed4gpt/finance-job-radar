@@ -1,3 +1,4 @@
+import {feedResponse} from './src/bandwidth.js';
 import {enqueue, history, acknowledge, dispatch, registrationId} from './src/alerts.js';
 import {remember} from './src/analysis.js';
 import {report} from './src/timing.js';
@@ -139,6 +140,12 @@ export async function runCheck({ notify = true } = {}) {
     const restHealth = scanHealth(previousRestHealth, sourceStatus['linkedin-saudi-rest'], state.config.includeKeywords?.length === 0);
     const restLog = appendScanLog(state.stats.restScanLog, previousRestHealth, restHealth, sourceStatus['linkedin-saudi-rest']);
     const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
+    const idle = !measurement && !sourceBatches.length &&
+      Object.values(sourceStatus).every(s => s.skipped || s.cooldown);
+    if (idle && health.stale === previousHealth.stale && health.paused === previousHealth.paused &&
+        restHealth.stale === previousRestHealth.stale && restHealth.paused === previousRestHealth.paused) {
+      return {skipped:true,newMatches:0,totalJobs:state.jobs.length,stats:state.stats};
+    }
     state.stats = {
       ...state.stats,
       searchSchedule: searchSchedule(),
@@ -207,8 +214,9 @@ app.get('/api/status', (_req, res) => {
   });
 });
 
-app.get('/api/jobs', (_req, res) => {
-  res.json({
+app.get('/api/jobs', (req, res) => {
+  const gzip = req.acceptsEncodings('gzip','identity') === 'gzip';
+  const {version,body} = feedResponse({
     delivery: history(state),
     jobs: state.jobs,
     analysis: Object.values(state.analysisLedger || {}),
@@ -218,7 +226,12 @@ app.get('/api/jobs', (_req, res) => {
     stats: state.stats,
     pollIntervalSeconds: state.config.pollIntervalSeconds,
     subscriptionCount: state.subscriptions.length
-  });
+  },req.query.since,gzip);
+  res.vary('Accept-Encoding');
+  res.set('X-Feed-Version',version);
+  if (!body) return res.status(204).end();
+  if (gzip) res.set('Content-Encoding','gzip');
+  res.type('json').send(body);
 });
 
 async function updateApplicantCount(job, atApply) {

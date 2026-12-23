@@ -1,3 +1,4 @@
+import {mainFile,scanFile,baseline,gistPatch,restoreScans} from './bandwidth.js';
 import fs from 'node:fs';
 import { jobRegion } from '../public/job-region.js';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import { DEFAULT_EXCLUDE_KEYWORDS, DEFAULT_INCLUDE_KEYWORDS, normalizeJobTitles 
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(process.cwd(), 'data'));
 const STATE_PATH = path.join(DATA_DIR, 'state.json');
-const GIST_FILENAME = 'finance-radar-state.json';
+let savedBase;
 
 function getGistConfig() {
   const token = process.env.GITHUB_TOKEN?.trim();
@@ -124,9 +125,14 @@ export async function initStore() {
     });
     if (!res.ok) throw new Error(`GitHub Gist HTTP ${res.status}`);
     const data = await res.json();
-    const content = data.files?.[GIST_FILENAME]?.content;
+    const content = data.files?.[mainFile]?.content;
     if (content) {
-      const merged = mergeWithDefaults(JSON.parse(content));
+      const original = JSON.parse(content);
+      savedBase = baseline(original,content);
+      let restored = original;
+      try { restored = restoreScans(original,savedBase,data.files?.[scanFile]?.content); }
+      catch { console.error('Invalid scan checkpoint, using full backup'); }
+      const merged = mergeWithDefaults(restored);
       writeLocalState(merged);
       gistReady = true;
       syncStatus.lastReadAt = new Date().toISOString();
@@ -173,6 +179,7 @@ export function getPersistenceStatus() {
 }
 
 async function pushToGist(trimmed, gist) {
+  const patch = gistPatch(trimmed,savedBase);
   const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(gist.gistId)}`, {
     method: 'PATCH',
     headers: {
@@ -181,15 +188,10 @@ async function pushToGist(trimmed, gist) {
       'Content-Type': 'application/json',
       'User-Agent': 'FinanceJobRadar/1.0'
     },
-    body: JSON.stringify({
-      files: {
-        [GIST_FILENAME]: {
-          content: JSON.stringify(trimmed)
-        }
-      }
-    })
+    body: JSON.stringify(patch)
   });
   if (!res.ok) throw new Error(`GitHub Gist PATCH HTTP ${res.status}`);
+  if (patch.files[mainFile]) savedBase = baseline(trimmed,patch.files[mainFile].content);
   syncStatus.lastWriteAt = new Date().toISOString();
   syncStatus.error = null;
   console.log('Gist state saved successfully.');

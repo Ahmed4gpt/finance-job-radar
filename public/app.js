@@ -261,13 +261,22 @@ function renderJobs(data) {
 }
 
 let feedVersion = 0;
+let feedToken = '';
 async function refreshJobs() {
   const version = ++feedVersion;
   const started = Date.now();
-  const res = await fetch('/api/jobs');
+  const res = await fetch('/api/jobs' + (feedToken ? '?since='+encodeURIComponent(feedToken) : ''));
+  if (res.status === 204) {
+    if (version === feedVersion) {
+      syncBadge(latestJobsData.jobs,started);
+      renderJobs(latestJobsData);
+    }
+    return;
+  }
   if (!res.ok) return;
   const data = await res.json();
   if (version !== feedVersion) return;
+  feedToken = res.headers.get('X-Feed-Version') || '';
   syncBadge(data.jobs || [],started);
   backupHistory(data.jobs || []);
   renderJobs(data);
@@ -487,4 +496,6 @@ $('restoreHistoryBtn').addEventListener('click', async () => {
 $('exportHistoryBtn').addEventListener('click', () => { $('historyImport').value = JSON.stringify(readHistory(),null,2); });
 try { const records = readHistory(); if (records.length) await restoreHistoryRecords(records); } catch {}
 await Promise.allSettled([updatePushUi(), loadSettings(), refreshJobs()]);
-setInterval(refreshJobs, 15000);
+setInterval(() => {
+  if (document.visibilityState === 'visible') refreshJobs().catch(() => {});
+}, 15000);
