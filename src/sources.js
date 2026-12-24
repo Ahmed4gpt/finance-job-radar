@@ -1,3 +1,4 @@
+import {titlePlan} from '../public/title-variants.js';
 const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
@@ -76,7 +77,7 @@ async function fetchLinkedInSearch(config, region, timing) {
 
   const location = region === 'riyadh' ? 'Riyadh, Saudi Arabia' : '';
   // One Boolean query reduces request volume; the local matcher validates titles.
-  const queries = [phrases.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
+  const queries = [titlePlan(phrases,config.titleVariants !== false).search.map(s => `"${s.replace(/"/g, '')}"`).join(' OR ')];
   const jobs = [];
   const seen = new Set();
 

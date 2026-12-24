@@ -365,6 +365,7 @@ app.put('/api/config', async (req, res) => {
   if (next.excludeKeywords !== undefined && (!Array.isArray(next.excludeKeywords) || next.excludeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each exclusion must be a line of up to 150 characters.'});
   state.config = {
     ...state.config,
+    titleVariants: typeof next.titleVariants === 'boolean' ? next.titleVariants : state.config.titleVariants !== false,
     publicJobDetails: typeof next.publicJobDetails === 'boolean' ? next.publicJobDetails : state.config.publicJobDetails,
     excludeKeywords: Array.isArray(next.excludeKeywords) ? normalizeJobTitles(next.excludeKeywords) : state.config.excludeKeywords,
     includeKeywords: Array.isArray(next.includeKeywords) ? normalizeJobTitles(next.includeKeywords) : state.config.includeKeywords,

@@ -1,3 +1,4 @@
+import {titleForm,titlePlan} from '../public/title-variants.js';
 import { jobRegion } from '../public/job-region.js';
 
 export const DEFAULT_INCLUDE_KEYWORDS = [
@@ -89,7 +90,11 @@ export function matchJob(job, config) {
     : DEFAULT_EXCLUDE_KEYWORDS;
 
   for (const bad of excludes) {
-    if (containsPhrase(title, bad)) {
+    const equivalent = config.titleVariants !== false && (
+      (normalize(bad) === 'fp&a' && /\bf\s*p\s*(&|and|\/)\s*a\b/i.test(title)) ||
+      (titleForm(bad) && containsPhrase(titleForm(title), titleForm(bad)))
+    );
+    if (containsPhrase(title, bad) || equivalent) {
       return { matched: false, reason: `excluded:${bad}` };
     }
   }
@@ -104,7 +109,14 @@ export function matchJob(job, config) {
     ? config.includeKeywords
     : DEFAULT_INCLUDE_KEYWORDS;
 
-  const matchedKeyword = includes.find((kw) => containsPhrase(title, kw));
+  let matchedKeyword = includes.find((kw) => containsPhrase(title, kw));
+  if (!matchedKeyword && config.titleVariants !== false) {
+    const form = titleForm(title);
+    matchedKeyword = titlePlan(includes).all.find(kw => {
+      const variant = titleForm(kw);
+      return variant && containsPhrase(form, variant);
+    });
+  }
   if (!matchedKeyword) {
     return { matched: false, reason: 'no-title-match' };
   }

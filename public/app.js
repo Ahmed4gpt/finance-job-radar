@@ -1,3 +1,4 @@
+import {titlePlan} from './title-variants.js';
 import {drawAnalysis} from './analysis.js?v=4';
 import { jobRegion } from './job-region.js?v=18';
 const $ = (id) => document.getElementById(id);
@@ -335,6 +336,14 @@ async function enableAlerts() {
   }
 }
 
+function previewVariants() {
+  const titles = $('jobTitles').value.split('\n').map(t=>t.trim()).filter(Boolean);
+  const {added} = titlePlan(titles,$('titleVariants').checked);
+  $('variantPreview').textContent = added.join('\n') || 'No additional titles';
+}
+$('jobTitles').addEventListener('input',previewVariants);
+$('titleVariants').addEventListener('change',previewVariants);
+
 async function loadSettings() {
   const response = await fetch('/api/config', {cache:'no-store'});
   if (!response.ok) throw new Error('Could not load settings');
@@ -343,6 +352,8 @@ async function loadSettings() {
   $('publicJobDetails').checked = cfg.publicJobDetails === true;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
   $('jobTitles').value = (cfg.includeKeywords || []).join('\n');
+  $('titleVariants').checked = cfg.titleVariants !== false;
+  previewVariants();
   $('excludeTitles').value = (cfg.excludeKeywords || []).join('\n');
   $('rssFeeds').value = (cfg.rssFeeds || []).join('\n');
 }
@@ -416,6 +427,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     pollIntervalSeconds: Number($('pollIntervalSeconds').value) || 30,
+    titleVariants: $('titleVariants').checked,
     publicJobDetails: $('publicJobDetails').checked,
     mutedCompanies: splitCsv($('mutedCompanies').value),
     includeKeywords: $('jobTitles').value.split('\n').map(s => s.trim()).filter(Boolean),
