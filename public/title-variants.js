@@ -6,7 +6,12 @@ const families = [
   ['finance director','financial director','director finance','director of finance'],
   ['head of finance','head finance','finance head'],
   ['finance lead','finance leader','financial lead','financial leader'],
-  ['finance business partner','financial business partner','business partner finance','business partner for finance','business finance partner'],
+  // Keep spelling exceptions scoped to this role. Do not match arbitrary
+  // partners or rely on LinkedIn correcting a quoted title.
+  ['finance business partner','financial business partner','business partner finance',
+   'business partner for finance','business finance partner',
+   'finance bussines partner','finance bussiness partner','finance busines partner',
+   'finance buisness partner','finance busienss partner'],
   ['chief financial officer','chief finance officer','cfo']
 ];
 for (const area of ['commercial','corporate','group','regional','operations','business','country','strategic','project']) {
