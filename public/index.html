@@ -10,7 +10,7 @@
     <title>Finance Radar — Riyadh</title>
     <link rel="apple-touch-icon" href="/apple-touch-icon-violet.png" />
     <link rel="manifest" href="/manifest.webmanifest?v=violet1" />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=6" />
   </head>
   <body>
     <div class="app-shell">
@@ -146,7 +146,15 @@
           <p class="muted small" id="basis"></p>
           <label class="a-toggle"><input type="checkbox" id="useFound" checked> Include detection hours when posting hour is unknown</label>
         </section>
-        <section class="card"><div class="a-head"><h2>Jobs by weekday</h2><span class="muted small">All years</span></div><div id="week"></div></section>
+        <section class="card"><div class="a-head"><h2>Jobs by weekday</h2><span class="muted small">All years</span></div> 
+          <p class="muted small">Tap a bar to see posting times for that weekday.</p>
+          <div id="week"></div>
+          <div id="weekdayDetail" aria-live="polite">
+            <h3 id="weekdayTitle"></h3>
+            <div id="weekdayClocks"></div>
+            <div id="weekdayBasis" class="small muted"></div>
+          </div>
+        </section>
         <section class="card">
           <div class="a-head"><h2>Jobs by day of month</h2><select id="year" aria-label="Chart year"></select></div>
           <p class="muted small">Tap a month to isolate it. Tap again for all months.</p><div id="months"></div>
@@ -162,6 +170,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=29" type="module"></script>
+    <script src="/app.js?v=30" type="module"></script>
   </body>
 </html>

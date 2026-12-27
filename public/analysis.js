@@ -39,15 +39,51 @@ function hourClock(hours,offset){
   </svg>`;
 }
 
+const weekdays='Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' ');
+const weekdayOf=date=>new Date(date+'T00:00:00Z').getUTCDay();
+let weekday=weekdayOf(today());
+let byDay=[];
+
+function showWeekday(){
+  const rows=byDay[weekday], hours=bins(24);
+  let found=0,estimated=0;
+  for(const [,,h,k] of rows){
+    if(!Number.isInteger(h)||h<0||h>23)continue;
+    if(k==='detected'||k==='fallback'){
+      if(!$('useFound').checked)continue;
+      found++;
+    }
+    if(k==='estimated')estimated++;
+    hours[h]++;
+  }
+  for(const button of $('week').querySelectorAll('button')){
+    button.setAttribute('aria-pressed',String(+button.dataset.weekday===weekday));
+  }
+  const total=sum(hours);
+  $('weekdayTitle').textContent=weekdays[weekday]+' · '+rows.length+(rows.length===1?' job':' jobs');
+  $('weekdayClocks').innerHTML=hourClock(hours,0)+hourClock(hours,12);
+  $('weekdayBasis').textContent=!rows.length?'No matches on this weekday.':
+    !total?'No hours available with the current settings.':
+    'Riyadh time · '+(total-found-estimated)+' reported · '+estimated+' estimated · '+found+' by detection · '+(rows.length-total)+' excluded';
+}
+$('week').onclick=event=>{
+  const button=event.target.closest('button[data-weekday]');
+  if(!button)return;
+  weekday=+button.dataset.weekday;
+  showWeekday();
+};
+
 function render(){
   const rows=records.filter(r=>$('area').value==='all'||r[0]===$('area').value);
-  const week=bins(7),hours=bins(24),years=new Set([today().slice(0,4)]);
+  byDay=Array.from({length:7},()=>[]);
+  const hours=bins(24),years=new Set([today().slice(0,4)]);
   const localDay=today(), todayOnly=$('hourPeriod').value==='today';
   let inPeriod=0;
   let estimated=0,found=0,dateFallback=0;
-  for(const [,d,h,k] of rows){
+  for(const row of rows){
+    const [,d,h,k]=row;
     if(d){
-      week[new Date(d+'T00:00:00Z').getUTCDay()]++;
+      byDay[weekdayOf(d)].push(row);
       years.add(d.slice(0,4));
       if(k==='fallback')dateFallback++;
     }
@@ -61,16 +97,22 @@ function render(){
     if(k==='estimated')estimated++;
     hours[h]++;
   }
+  const week=byDay.map(group=>group.length);
   $('hourTotal').textContent=(todayOnly?'Today':'All time')+' · '+inPeriod+(inPeriod===1?' match':' matches')+' · Riyadh time (UTC+3)';
   $('summary').textContent='All time · '+rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
   const labels=hours.map((_,i)=>String(i).padStart(2,'0'));
   $('hours').innerHTML=[0,12].map(i=>bars(hours.slice(i,i+12),labels.slice(i,i+12),true,Math.max(1,...hours))).join('');
   $('hourClocks').innerHTML=hourClock(hours,0)+hourClock(hours,12);
   $('basis').textContent=(sum(hours)-found-estimated)+' reported · '+estimated+' estimated from listing age · '+found+' by detection · '+(inPeriod-sum(hours))+' excluded';
-  $('week').innerHTML=bars(week,['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
+  const maxWeek=Math.max(1,...week);
+  $('week').innerHTML='<div class="a-bars">'+week.map((n,i)=>
+    `<button type="button" data-weekday="${i}" aria-controls="weekdayDetail" aria-label="${weekdays[i]}, ${n} jobs">
+      <b>${n}</b><i style="height:${Math.round(68*n/maxWeek)}px"></i><span>${weekdays[i].slice(0,3)}</span>
+    </button>`).join('')+'</div>';
+  showWeekday();
   const previous=$('year').value;
   $('year').innerHTML=[...years].sort().reverse().map(y=>'<option>'+y+'</option>').join('');
-  if(years.has(previous)) $('year').value=previous;
+  $('year').value=years.has(previous)?previous:localDay.slice(0,4);
   const year=$('year').value;
   series=names.map((_,i)=>bins(new Date(Date.UTC(+year,i+1,0)).getUTCDate()));
   for(const [,d] of rows) if(d.startsWith(year+'-')) series[+d.slice(5,7)-1][+d.slice(8)]++;

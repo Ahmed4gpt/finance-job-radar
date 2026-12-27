@@ -333,7 +333,7 @@ textarea {
 #summary {margin:8px 0 14px}
 #analysisView .muted {line-height:1.5}
 .a-bars {display:flex;gap:4px;margin:10px 0 8px}
-.a-bars div {display:flex;align-items:center;flex-direction:column;justify-content:end;flex:1;min-width:0;font-size:11px;gap:4px}
+.a-bars div,#week button {display:flex;align-items:center;flex-direction:column;justify-content:end;flex:1;min-width:0;font-size:11px;gap:4px}
 .a-bars i {width:80%;max-width:36px;border-radius:4px 4px 1px 1px}
 .a-bars span {border-top:1px solid #40536c;width:100%;padding-top:5px;color:#bacadb;text-align:center}
 .a-toggle {display:flex;align-items:center;gap:7px;font-size:12px;color:#c9d7e6;margin-top:10px}
@@ -346,6 +346,15 @@ textarea {
 #day {width:73%;accent-color:var(--accent)}
 #daily {font-size:12px;line-height:1.8;color:#c2d2e8;margin-top:8px}
 body:has(#analysisView:not(.hidden)) :is(.alert-card,#iosInstallBanner,.top-bar) {display:none}
-#hourClocks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:center;margin:16px 0 10px;border-top:1px solid var(--border);padding-top:12px}
-#hourClocks svg {width:100%;max-width:260px;height:auto;display:block}
-@media(max-width:370px){#hourClocks {grid-template-columns:1fr}}
+:is(#hourClocks,#weekdayClocks) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:center;margin:16px 0 10px;border-top:1px solid var(--border);padding-top:12px}
+:is(#hourClocks,#weekdayClocks) svg {width:100%;max-width:260px;height:auto;display:block}
+@media(max-width:370px){:is(#hourClocks,#weekdayClocks) {grid-template-columns:1fr}}
+
+#week button {appearance:none;cursor:pointer;color:inherit;font-family:inherit;padding:7px 0;background:transparent;border:1px solid transparent;border-radius:8px;min-height:120px}
+#week button i {background:#45d5ba}
+#week button[aria-pressed=true] {border-color:#60e2ca;background:#17433f}
+#week button[aria-pressed=true] span {color:white;font-weight:700}
+#week button:focus-visible {outline:2px solid white;outline-offset:1px}
+#weekdayTitle {text-align:center;margin:16px 0 0;font-size:15px}
+#weekdayClocks {margin-top:8px}
+#weekdayBasis {text-align:center}
