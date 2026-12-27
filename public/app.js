@@ -1,5 +1,5 @@
 import {titlePlan} from './title-variants.js';
-import {drawAnalysis} from './analysis.js?v=5';
+import {drawAnalysis} from './analysis.js?v=6';
 import { jobRegion } from './job-region.js?v=18';
 const $ = (id) => document.getElementById(id);
 

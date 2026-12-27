@@ -115,7 +115,7 @@ function render(){
   $('year').value=years.has(previous)?previous:localDay.slice(0,4);
   const year=$('year').value;
   series=names.map((_,i)=>bins(new Date(Date.UTC(+year,i+1,0)).getUTCDate()));
-  for(const [,d] of rows) if(d.startsWith(year+'-')) series[+d.slice(5,7)-1][+d.slice(8)]++;
+  for(const [,d] of rows) if(d.startsWith(year+'-')) series[+d.slice(5,7)-1][+d.slice(8)-1]++;
   plot();
 }
 function plot(){
