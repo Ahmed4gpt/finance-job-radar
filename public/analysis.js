@@ -74,7 +74,9 @@ $('week').onclick=event=>{
 };
 
 function render(){
-  const rows=records.filter(r=>$('area').value==='all'||r[0]===$('area').value);
+  const appliedOnly=$('appliedOnly').checked, region=$('area').value;
+  const rows=records.filter(([area,,,,applied])=>
+    (!appliedOnly || applied) && (region==='all' || area===region));
   byDay=Array.from({length:7},()=>[]);
   const hours=bins(24),years=new Set([today().slice(0,4)]);
   const localDay=today(), todayOnly=$('hourPeriod').value==='today';
@@ -99,7 +101,7 @@ function render(){
   }
   const week=byDay.map(group=>group.length);
   $('hourTotal').textContent=(todayOnly?'Today':'All time')+' · '+inPeriod+(inPeriod===1?' match':' matches')+' · Riyadh time (UTC+3)';
-  $('summary').textContent='All time · '+rows.length+' matches · All statuses · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
+  $('summary').textContent='All time · '+rows.length+(rows.length===1?' match':' matches')+' · '+(appliedOnly?'Applied only':'All statuses')+' · '+sum(week)+' dated'+(dateFallback?' ('+dateFallback+' by detection date)':'');
   const labels=hours.map((_,i)=>String(i).padStart(2,'0'));
   $('hours').innerHTML=[0,12].map(i=>bars(hours.slice(i,i+12),labels.slice(i,i+12),true,Math.max(1,...hours))).join('');
   $('hourClocks').innerHTML=hourClock(hours,0)+hourClock(hours,12);
@@ -159,7 +161,7 @@ $('months').onclick=e=>{
   const i=+b.dataset.month;selected=selected===i?-1:i;plot();
   $('months').children[i].focus({preventScroll:true});
 };
-for(const id of ['area','year','useFound','hourPeriod']) $(id).onchange=render;
+for(const id of ['area','year','useFound','hourPeriod','appliedOnly']) $(id).onchange=render;
 window.addEventListener('resize',plot);
 export function drawAnalysis(rows){
   if(!Array.isArray(rows))return;

@@ -137,6 +137,10 @@
 
       <main id="analysisView" class="hidden">
         <div class="a-head"><h2>Analysis</h2><select id="area" aria-label="Analysis region"><option value="all">All Saudi Arabia</option><option value="riyadh">Riyadh only</option><option value="rest">Rest of Saudi Arabia</option></select></div>
+        <label class="a-toggle" style="min-height:44px;font-size:14px;margin-top:4px">
+          <input type="checkbox" id="appliedOnly">
+          <span>Applied jobs only <span class="muted small">· Includes Applied Before</span></span>
+        </label>
         <p id="summary" class="muted" aria-live="polite">Loading matches…</p>
         <section class="card">
           <div class="a-head"><h2>Hour of day</h2><select id="hourPeriod" aria-label="Hourly charts date range"><option value="all">All time</option><option value="today">Today</option></select></div>
@@ -170,6 +174,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=31" type="module"></script>
+    <script src="/app.js?v=32" type="module"></script>
   </body>
 </html>

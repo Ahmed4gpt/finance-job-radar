@@ -1,6 +1,6 @@
 import {feedResponse} from './src/bandwidth.js';
 import {enqueue, history, acknowledge, dispatch, registrationId} from './src/alerts.js';
-import {remember} from './src/analysis.js';
+import {remember,analysisRows} from './src/analysis.js';
 import {report} from './src/timing.js';
 import express from 'express';
 import { jobRegion } from './public/job-region.js';
@@ -219,7 +219,7 @@ app.get('/api/jobs', (req, res) => {
   const {version,body} = feedResponse({
     delivery: history(state),
     jobs: state.jobs,
-    analysis: Object.values(state.analysisLedger || {}),
+    analysis: analysisRows(state),
     publicJobDetails: state.config.publicJobDetails === true,
     storageSync: getPersistenceStatus(),
     mutedCompanies: state.config.mutedCompanies || [],

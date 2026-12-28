@@ -36,3 +36,12 @@ export function remember(state,jobs) {
     if(!old || !old[1] || (['detected','fallback'].includes(old[3]) && ['estimated','posted'].includes(obs[2]))) ledger[id]=[region,...obs];
   }
 }
+
+// Join current application status by the same canonical ID used by remember().
+// Status changes and restores should never rewrite the original posting time.
+export function analysisRows(state) {
+  const applied = new Set(state.jobs
+    .filter(j => j.status === 'applied' || j.status === 'applied_before')
+    .map(j => 'j:' + jobKey(j)));
+  return Object.entries(state.analysisLedger || {}).map(([key,row]) => [...row,applied.has(key)]);
+}
