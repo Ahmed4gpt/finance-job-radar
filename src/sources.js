@@ -2,6 +2,19 @@ import {titlePlan} from '../public/title-variants.js';
 const FETCH_TIMEOUT_MS = 12000;
 let linkedInBackoffUntil = 0;
 let linkedInNextCheck = 0;
+let dubaiNext = 0;
+const dubaiKey = 'linkedin-dubai';
+
+// Dubai gets one midpoint slot per Saudi cycle. Skip late slots instead
+// of delaying the Saudi search. Both markets share the same cooldown.
+export function nextSlot(enabled, now=Date.now()) {
+  const saudi = Math.max(linkedInNextCheck,linkedInBackoffUntil);
+  if (enabled && dubaiNext && linkedInBackoffUntil <= now &&
+      Math.max(now,dubaiNext,lastLinkedInRequest+60000) <= linkedInNextCheck-60000) {
+    return {region:'dubai',at:Math.max(dubaiNext,lastLinkedInRequest+60000)};
+  }
+  return {region:'rest',at:saudi};
+}
 import { jobRegion } from '../public/job-region.js';
 let linkedInFailures = 0;
 let healthyScans = 0;
@@ -23,8 +36,8 @@ export function linkedInSearchKeyword(value) {
 }
 
 export function buildLinkedInSearchUrl(keywords, region = 'riyadh') {
-  const params = new URLSearchParams({ keywords, location: region === 'rest' ? 'Saudi Arabia' : 'Riyadh, Saudi Arabia', f_TPR: 'r86400', sortBy: 'DD' });
-  if (region !== 'rest') params.set('geoId', '101336206');
+  const params = new URLSearchParams({ keywords, location: region === 'dubai' ? 'Dubai, United Arab Emirates' : region === 'rest' ? 'Saudi Arabia' : 'Riyadh, Saudi Arabia', f_TPR: 'r86400', sortBy: 'DD' });
+  if (region === 'riyadh') params.set('geoId', '101336206');
   return `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params}`;
 }
 
@@ -71,9 +84,11 @@ async function fetchLinkedInSearch(config, region, timing) {
     return {cooldown:true,error:`Rate-limited (cooling down ${mins}m)`};
   }
 
-  if (Date.now() < linkedInNextCheck || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
+  const dubai = region === 'dubai';
+  if (Date.now() < (dubai ? dubaiNext : linkedInNextCheck) || searchInFlight || countInFlight || Date.now() - lastLinkedInRequest < 60000) return null;
   const started = Date.now();
-  linkedInNextCheck = started + 300000;
+  dubaiNext = 0;
+  if (!dubai) linkedInNextCheck = started + 300000;
 
   const location = region === 'riyadh' ? 'Riyadh, Saudi Arabia' : '';
   // One Boolean query reduces request volume; the local matcher validates titles.
@@ -146,9 +161,11 @@ async function fetchLinkedInSearch(config, region, timing) {
       clearTimeout(timer);
     }
   }
+  if (dubai) return jobs;
   linkedInFailures = 0;
   healthyScans = Math.min(12, healthyScans + 1);
   linkedInNextCheck = started + intervalMs();
+  if (config.dubaiEnabled) dubaiNext = started + intervalMs()/2;
   lastSearchSuccessAt = new Date().toISOString();
   return jobs;
 }
@@ -186,8 +203,9 @@ async function fetchRss(feedUrl) {
 
 export async function collectJobsFromSources(config) {
   const timing = {};
-  const region = 'rest';
-  const tasks = [{ key: region === 'rest' ? 'linkedin-saudi-rest' : 'linkedin-riyadh', run: () => fetchLinkedInSearch(config, region, timing) }];
+  const slot = nextSlot(config.dubaiEnabled);
+  const region = slot.region === 'dubai' && Date.now() >= slot.at ? 'dubai' : 'rest';
+  const tasks = [{ key: region === 'dubai' ? dubaiKey : 'linkedin-saudi-rest', run: () => fetchLinkedInSearch(config, region, timing) }];
 
   for (const url of config.rssFeeds || []) {
     if (url.trim() && !linkedInSearchKeyword(url)) tasks.push({ key: `rss:${url.trim()}`, run: () => fetchRss(url.trim()) });
@@ -215,6 +233,14 @@ export async function collectJobsFromSources(config) {
   });
 
   // One national result page, two existing feed keys for history and notifications.
+  if (region === 'dubai') {
+    const batch = sourceBatches.find(b=>b.sourceKey===dubaiKey);
+    const dubaiMeasurement = timing.at ? {...timing,ok:sourceStatus[dubaiKey].ok,cards:batch?.jobs.length || 0} : null;
+    return {sourceStatus,sourceBatches,measurement:null,dubaiMeasurement};
+  }
+  if (!config.dubaiEnabled || !config.includeKeywords?.length) {
+    sourceStatus[dubaiKey]={ok:true,paused:true,skipped:true};
+  }
   const national = sourceStatus['linkedin-saudi-rest'];
   sourceStatus['linkedin-riyadh'] = {...national};
   const batch = sourceBatches.find(b => b.sourceKey === 'linkedin-saudi-rest');
@@ -260,7 +286,7 @@ export function publicJobDetailUrl(value) {
 export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
   const id = String(job.url || '').match(/linkedin\.com\/jobs\/view\/(?:[^/?#]*-)?(\d+)(?:[/?#]|$)/i)?.[1];
   if (!id) return {status:'unavailable'};
-  if (!countWindowOpen({now:Date.now(),lastRequest:lastLinkedInRequest,nextScan:linkedInNextCheck,backoffUntil:linkedInBackoffUntil,busy:countInFlight || searchInFlight,lastSuccessAt:lastSearchSuccessAt})) return { status: 'waiting' };
+  if (!countWindowOpen({now:Date.now(),lastRequest:lastLinkedInRequest,nextScan:nextSlot(true).at,backoffUntil:linkedInBackoffUntil,busy:countInFlight || searchInFlight,lastSuccessAt:lastSearchSuccessAt})) return { status: 'waiting' };
   countInFlight = true;
   lastLinkedInRequest = Date.now();
   const controller = new AbortController();
@@ -287,11 +313,13 @@ export async function fetchApplicantCount(job, {publicDetails = false} = {}) {
 }
 
 export function searchSchedule() {
-  return { next:linkedInNextCheck, until:linkedInBackoffUntil, failures:linkedInFailures, healthyScans, intervalMs:intervalMs() };
+  return { next:linkedInNextCheck, dubaiNext, lastRequest:lastLinkedInRequest, until:linkedInBackoffUntil, failures:linkedInFailures, healthyScans, intervalMs:intervalMs() };
 }
 export function restoreSchedule(stats = {}) {
   const saved = stats.searchSchedule;
   if (saved) {
+    dubaiNext = Number(saved.dubaiNext) || 0;
+    lastLinkedInRequest = Number(saved.lastRequest) || 0;
     linkedInNextCheck = Number(saved.next) || 0;
     linkedInBackoffUntil = Number(saved.until) || 0;
     healthyScans = Number(saved.healthyScans) || 0;

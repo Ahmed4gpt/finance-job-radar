@@ -8,7 +8,7 @@ import path from 'node:path';
 import webpush from 'web-push';
 import { matchJob, normalizeJobTitles } from './src/matcher.js';
 import { jobKey, companyMatches, restoreHistory } from './src/history.js';
-import { restoreSchedule, searchSchedule, collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
+import { nextSlot, restoreSchedule, searchSchedule, collectJobsFromSources, linkedInSearchKeyword, fetchApplicantCount } from './src/sources.js';
 import { scanHealth, appendScanLog, classifyPing } from './src/monitor.js';
 import { initStore, isGistPersistenceEnabled, loadState, saveState, getPersistenceStatus } from './src/store.js';
 
@@ -80,7 +80,7 @@ export async function runCheck({ notify = true } = {}) {
   if (isChecking) return { skipped: true };
   isChecking = true;
   try {
-    const { sourceStatus, sourceBatches, measurement } = await collectJobsFromSources(state.config);
+    const { sourceStatus, sourceBatches, measurement, dubaiMeasurement } = await collectJobsFromSources(state.config);
     if (measurement) state.searchMeasurements = [...(state.searchMeasurements || []),measurement].slice(-3500);
     const seenSet = new Set(state.seenIds);
     const existingKeys = new Set(state.jobs.map(jobKey));
@@ -133,16 +133,20 @@ export async function runCheck({ notify = true } = {}) {
     }
     const appliedJobs = uniqueJobs.filter((j) => ['applied','applied_before'].includes(j.status));
     const pending = uniqueJobs.filter(j => !['applied','applied_before'].includes(j.status));
-    const nonAppliedJobs = ['riyadh','rest','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
+    const nonAppliedJobs = ['riyadh','rest','dubai','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
     state.jobs = [...appliedJobs, ...nonAppliedJobs];
     const previousHealth = state.stats.scanHealth || {};
     const previousRestHealth = state.stats.restScanHealth || {};
     const restHealth = scanHealth(previousRestHealth, sourceStatus['linkedin-saudi-rest'], state.config.includeKeywords?.length === 0);
     const restLog = appendScanLog(state.stats.restScanLog, previousRestHealth, restHealth, sourceStatus['linkedin-saudi-rest']);
     const health = scanHealth(previousHealth, sourceStatus['linkedin-riyadh'], state.config.includeKeywords?.length === 0);
-    const idle = !measurement && !sourceBatches.length &&
+    const previousDubai = state.stats.dubaiScanHealth || {};
+    const dubaiStatus = sourceStatus['linkedin-dubai'];
+    const dubaiHealth = scanHealth(previousDubai,dubaiStatus,!state.config.dubaiEnabled || !state.config.includeKeywords?.length);
+    const idle = !dubaiMeasurement && !measurement && !sourceBatches.length &&
       Object.values(sourceStatus).every(s => s.skipped || s.cooldown);
-    if (idle && health.stale === previousHealth.stale && health.paused === previousHealth.paused &&
+    if (idle && dubaiHealth.paused === previousDubai.paused && dubaiHealth.stale === previousDubai.stale &&
+        health.stale === previousHealth.stale && health.paused === previousHealth.paused &&
         restHealth.stale === previousRestHealth.stale && restHealth.paused === previousRestHealth.paused) {
       return {skipped:true,newMatches:0,totalJobs:state.jobs.length,stats:state.stats};
     }
@@ -152,6 +156,9 @@ export async function runCheck({ notify = true } = {}) {
       scanHealth: health,
       restScanHealth: restHealth,
       restScanLog: restLog,
+      dubaiScanHealth: dubaiHealth,
+      dubaiScanLog: appendScanLog(state.stats.dubaiScanLog,previousDubai,dubaiHealth,dubaiStatus),
+      dubaiMeasurement: dubaiMeasurement || state.stats.dubaiMeasurement,
       scanLog: appendScanLog(state.stats.scanLog, previousHealth, health, sourceStatus['linkedin-riyadh']),
       lastCheckAt: new Date().toISOString(),
       checksCount: (state.stats.checksCount || 0) + 1,
@@ -178,8 +185,7 @@ export async function runCheck({ notify = true } = {}) {
 function scheduleNextPoll() {
   if (pollTimer) clearTimeout(pollTimer);
   const seconds = Math.max(15, Number(state.config.pollIntervalSeconds || 30));
-  const {next,until} = searchSchedule();
-  const remaining = Math.max(next,until) - Date.now();
+  const remaining = nextSlot(state.config.dubaiEnabled).at - Date.now();
   const delay = remaining > 0 && state.config.includeKeywords?.length
     ? Math.min(seconds * 1000, remaining) : seconds * 1000;
   pollTimer = setTimeout(async () => {
@@ -365,6 +371,7 @@ app.put('/api/config', async (req, res) => {
   if (next.excludeKeywords !== undefined && (!Array.isArray(next.excludeKeywords) || next.excludeKeywords.some(v => typeof v !== 'string' || v.trim().length > 150))) return res.status(400).json({error:'Each exclusion must be a line of up to 150 characters.'});
   state.config = {
     ...state.config,
+    dubaiEnabled: typeof next.dubaiEnabled === 'boolean' ? next.dubaiEnabled : state.config.dubaiEnabled,
     titleVariants: typeof next.titleVariants === 'boolean' ? next.titleVariants : state.config.titleVariants !== false,
     publicJobDetails: typeof next.publicJobDetails === 'boolean' ? next.publicJobDetails : state.config.publicJobDetails,
     excludeKeywords: Array.isArray(next.excludeKeywords) ? normalizeJobTitles(next.excludeKeywords) : state.config.excludeKeywords,

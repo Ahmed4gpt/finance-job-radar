@@ -121,6 +121,9 @@ export function matchJob(job, config) {
     return { matched: false, reason: 'no-title-match' };
   }
 
+  if (job.searchRegion === 'dubai') {
+    return jobRegion(job) === 'dubai' ? {matched:true,matchedKeyword} : {matched:false,reason:'location-mismatch'};
+  }
   if (job.searchRegion === 'rest' || (/^(?:saudi arabia|kingdom of saudi arabia|ksa|السعودية|المملكة العربية السعودية)$/i.test(String(job.location || '').trim()))) {
     if (jobRegion(job) !== 'rest') return {matched:false,reason:'location-mismatch'};
     return {matched:true,matchedKeyword};

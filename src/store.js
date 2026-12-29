@@ -44,6 +44,7 @@ export function createDefaultState() {
     subscriptions: [],
     config: {
       pollIntervalSeconds: 30,
+      dubaiEnabled: true,
       publicJobDetails: false,
       ...STATIC_RIYADH_CONFIG,
       mutedCompanies: [],
@@ -73,6 +74,7 @@ function mergeWithDefaults(parsed) {
     vapidKeys: envVapid || (parsed?.vapidKeys?.publicKey ? parsed.vapidKeys : defaults.vapidKeys),
     config: {
       pollIntervalSeconds: parsed?.config?.pollIntervalSeconds || 30,
+      dubaiEnabled: parsed?.config?.dubaiEnabled !== false,
       publicJobDetails: parsed?.config?.publicJobDetails === true,
       ...STATIC_RIYADH_CONFIG,
       excludeKeywords: normalizeJobTitles(Array.isArray(parsed?.config?.excludeKeywords) ? parsed.config.excludeKeywords : DEFAULT_EXCLUDE_KEYWORDS),
@@ -154,7 +156,7 @@ export async function initStore() {
 function trimState(state) {
   const applied = (state.jobs || []).filter((j) => ['applied','applied_before'].includes(j.status));
   const pending = (state.jobs || []).filter(j => !['applied','applied_before'].includes(j.status));
-  const others = ['riyadh','rest','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
+  const others = ['riyadh','rest','dubai','unknown'].flatMap(region => pending.filter(j => jobRegion(j) === region).slice(0,250));
   return {
     ...state,
     seenIds: (state.seenIds || []).slice(-5000),

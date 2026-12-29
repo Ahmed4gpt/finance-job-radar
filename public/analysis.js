@@ -76,7 +76,7 @@ $('week').onclick=event=>{
 function render(){
   const appliedOnly=$('appliedOnly').checked, region=$('area').value;
   const rows=records.filter(([area,,,,applied])=>
-    (!appliedOnly || applied) && (region==='all' || area===region));
+    (!appliedOnly || applied) && (region==='all' ? area==='riyadh'||area==='rest' : area===region));
   byDay=Array.from({length:7},()=>[]);
   const hours=bins(24),years=new Set([today().slice(0,4)]);
   const localDay=today(), todayOnly=$('hourPeriod').value==='today';

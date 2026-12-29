@@ -7,10 +7,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Finance Radar" />
     <meta name="theme-color" content="#09131f" />
-    <title>Finance Radar — Riyadh</title>
+    <title>Finance Radar — Saudi Arabia &amp; Dubai</title>
     <link rel="apple-touch-icon" href="/apple-touch-icon-violet.png" />
     <link rel="manifest" href="/manifest.webmanifest?v=violet1" />
-    <link rel="stylesheet" href="/styles.css?v=6" />
+    <link rel="stylesheet" href="/styles.css?v=7" />
   </head>
   <body>
     <div class="app-shell">
@@ -54,9 +54,10 @@
           <h2><span id="feedHeading">LinkedIn Riyadh</span> <span id="jobCount" class="pill">0</span></h2>
           <span class="muted small">Custom title filters</span>
         </div>
-        <div class="filter-tabs" aria-label="Job region">
+        <div class="filter-tabs region-tabs" aria-label="Job region">
           <button type="button" class="filter-tab active" data-region="riyadh" aria-pressed="true">Riyadh <span id="regionRiyadhCount">0</span></button>
           <button type="button" class="filter-tab" data-region="rest" aria-pressed="false">Rest of Saudi Arabia <span id="regionRestCount">0</span></button>
+          <button type="button" class="filter-tab" data-region="dubai" aria-pressed="false">Dubai <span id="regionDubaiCount">0</span></button>
         </div>
         <div class="filter-tabs" role="tablist">
           <button type="button" class="filter-tab active" data-filter="new">New <span id="countNew">0</span></button>
@@ -69,7 +70,7 @@
 
       <main id="settingsView" class="hidden">
         <form id="settingsForm" class="card form-stack">
-          <h2>Riyadh LinkedIn Radar</h2>
+          <h2>LinkedIn Radar</h2>
           <div class="sub-box">
             <label for="linkMode">LinkedIn job opening mode (iPhone/iPad)</label>
             <select id="linkMode"><option value="native" selected>LinkedIn native app (experimental)</option><option value="original">Original web link</option><option value="safari">Standalone Safari</option></select>
@@ -87,7 +88,7 @@
           <details class="sub-box small muted"><summary>Source diagnostics</summary><p id="sourceDetails" class="source-details">Connecting...</p></details>
           <details class="sub-box small muted"><summary>Scan history log</summary><p class="small muted">Silent diagnostic history · latest 200 events. No push alerts for scan issues.</p><div id="scanLog" class="source-details" style="white-space:pre-wrap;max-height:420px;overflow:auto">Connecting...</div></details>
           <div class="sub-box small muted">
-            <div><strong>Source:</strong> LinkedIn (Riyadh and rest of Saudi Arabia)</div>
+            <div><strong>Source:</strong> LinkedIn (Saudi Arabia and Dubai)</div>
             <div><strong>Roles:</strong> Your saved job titles below</div>
             <div><strong>Excluded:</strong> Your saved exclusion phrases below</div>
           </div>
@@ -99,7 +100,11 @@
           </label>
 
           <label>
-            App Check Every (seconds; one Saudi-wide search every 5 min, then 3 min after 12 successful scans)
+            <input type="checkbox" id="dubaiEnabled" checked> Search Dubai
+            <span class="small muted">Dubai runs halfway between Saudi scans. Both respect LinkedIn cooldowns. Pausing keeps your history.</span>
+          </label>
+          <label>
+            App check interval in seconds (each market targets 5 minutes, then 3 after 12 successful Saudi scans)
             <input type="number" id="pollIntervalSeconds" min="15" max="3600" value="30" />
           </label>
 
@@ -116,7 +121,7 @@
 
           <div class="sub-box">
             <label><input type="checkbox" id="titleVariants" /> Include equivalent finance titles</label>
-            <p class="small muted">Includes common wording and punctuation variants in both regions. Your exclusions still apply. Turn off and save for literal matching.</p>
+            <p class="small muted">Includes common wording and punctuation variants in all regions. Your exclusions still apply. Turn off and save for literal matching.</p>
             <details><summary>Additional title variants</summary><p id="variantPreview" class="small muted" style="white-space:pre-line"></p></details>
           </div>
           <label>
@@ -136,7 +141,7 @@
       </main>
 
       <main id="analysisView" class="hidden">
-        <div class="a-head"><h2>Analysis</h2><select id="area" aria-label="Analysis region"><option value="all">All Saudi Arabia</option><option value="riyadh">Riyadh only</option><option value="rest">Rest of Saudi Arabia</option></select></div>
+        <div class="a-head"><h2>Analysis</h2><select id="area" aria-label="Analysis region"><option value="all">All Saudi Arabia</option><option value="riyadh">Riyadh only</option><option value="rest">Rest of Saudi Arabia</option><option value="dubai">Dubai</option></select></div>
         <label class="a-toggle" style="min-height:44px;font-size:14px;margin-top:4px">
           <input type="checkbox" id="appliedOnly">
           <span>Applied jobs only <span class="muted small">· Includes Applied Before</span></span>
@@ -174,6 +179,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=32" type="module"></script>
+    <script src="/app.js?v=33" type="module"></script>
   </body>
 </html>

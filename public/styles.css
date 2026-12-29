@@ -358,3 +358,8 @@ body:has(#analysisView:not(.hidden)) :is(.alert-card,#iosInstallBanner,.top-bar)
 #weekdayTitle {text-align:center;margin:16px 0 0;font-size:15px}
 #weekdayClocks {margin-top:8px}
 #weekdayBasis {text-align:center}
+
+.region-tabs {display:grid;grid-template-columns:1fr 1.65fr 1fr;gap:5px}
+.region-tabs button {min-height:44px;line-height:1.25}
+.region-tabs button span {white-space:nowrap}
+#dubaiEnabled {width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
