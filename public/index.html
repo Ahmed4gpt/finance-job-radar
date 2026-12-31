@@ -10,7 +10,7 @@
     <title>Finance Radar — Saudi Arabia &amp; Dubai</title>
     <link rel="apple-touch-icon" href="/apple-touch-icon-violet.png" />
     <link rel="manifest" href="/manifest.webmanifest?v=violet1" />
-    <link rel="stylesheet" href="/styles.css?v=7" />
+    <link rel="stylesheet" href="/styles.css?v=8" />
   </head>
   <body>
     <div class="app-shell">
@@ -57,8 +57,12 @@
         <div class="filter-tabs region-tabs" aria-label="Job region">
           <button type="button" class="filter-tab active" data-region="riyadh" aria-pressed="true">Riyadh <span id="regionRiyadhCount">0</span></button>
           <button type="button" class="filter-tab" data-region="rest" aria-pressed="false">Rest of Saudi Arabia <span id="regionRestCount">0</span></button>
-          <button type="button" class="filter-tab" data-region="dubai" aria-pressed="false">Dubai <span id="regionDubaiCount">0</span></button>
+          <div class="dubai-control">
+            <label><input type="checkbox" aria-label="Enable Dubai searches and tab" id="dubaiToggle" disabled></label>
+            <button type="button" class="filter-tab" id="dubaiTab" disabled data-region="dubai" aria-pressed="false">Dubai <span id="regionDubaiCount">0</span></button>
+          </div>
         </div>
+        <div id="dubaiMessage" class="small muted" role="status"></div>
         <div class="filter-tabs" role="tablist">
           <button type="button" class="filter-tab active" data-filter="new">New <span id="countNew">0</span></button>
           <button type="button" class="filter-tab" data-filter="applied">Applied <span id="countApplied">0</span></button>
@@ -100,7 +104,7 @@
           </label>
 
           <label>
-            <input type="checkbox" id="dubaiEnabled" checked> Search Dubai
+            <input type="checkbox" id="dubaiEnabled" disabled> Search Dubai
             <span class="small muted">Dubai runs halfway between Saudi scans. Both respect LinkedIn cooldowns. Pausing keeps your history.</span>
           </label>
           <label>
@@ -179,6 +183,6 @@
         <button id="navSettings" class="nav-btn">Settings</button>
       </nav>
     </div>
-    <script src="/app.js?v=33" type="module"></script>
+    <script src="/app.js?v=34" type="module"></script>
   </body>
 </html>

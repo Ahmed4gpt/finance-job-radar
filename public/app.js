@@ -346,6 +346,33 @@ function previewVariants() {
 $('jobTitles').addEventListener('input',previewVariants);
 $('titleVariants').addEventListener('change',previewVariants);
 
+let dubaiActive = false;
+function syncDubai(enabled) {
+  dubaiActive = enabled;
+  $('dubaiToggle').checked = $('dubaiEnabled').checked = enabled;
+  $('dubaiToggle').disabled = $('dubaiEnabled').disabled = false;
+  $('dubaiTab').disabled = !enabled;
+  if (!enabled && currentRegion === 'dubai') document.querySelector('[data-region="riyadh"]').click();
+}
+
+$('dubaiToggle').addEventListener('change', async () => {
+  const enabled = $('dubaiToggle').checked;
+  $('dubaiToggle').disabled = $('dubaiEnabled').disabled = true;
+  $('dubaiMessage').textContent = 'Saving…';
+  try {
+    const res = await fetch('/api/config', {
+      method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({dubaiEnabled:enabled})
+    });
+    if (!res.ok || (await res.json()).config?.dubaiEnabled !== enabled) throw Error('Save failed');
+    syncDubai(enabled);
+    $('dubaiMessage').textContent = enabled ? 'Dubai searches enabled.' : 'Dubai paused. History saved.';
+    refreshJobs().catch(()=>{});
+  } catch {
+    syncDubai(dubaiActive);
+    $('dubaiMessage').textContent = 'Could not confirm the change. Refresh to check Dubai status.';
+  }
+});
+
 async function loadSettings() {
   const response = await fetch('/api/config', {cache:'no-store'});
   if (!response.ok) throw new Error('Could not load settings');
@@ -354,7 +381,7 @@ async function loadSettings() {
   $('publicJobDetails').checked = cfg.publicJobDetails === true;
   $('mutedCompanies').value = (cfg.mutedCompanies || []).join(', ');
   $('jobTitles').value = (cfg.includeKeywords || []).join('\n');
-  $('dubaiEnabled').checked = cfg.dubaiEnabled !== false;
+  syncDubai(cfg.dubaiEnabled !== false);
   $('titleVariants').checked = cfg.titleVariants !== false;
   previewVariants();
   $('excludeTitles').value = (cfg.excludeKeywords || []).join('\n');
@@ -430,7 +457,7 @@ $('settingsForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const payload = {
     pollIntervalSeconds: Number($('pollIntervalSeconds').value) || 30,
-    dubaiEnabled: $('dubaiEnabled').checked,
+    ...($('dubaiEnabled').disabled ? {} : {dubaiEnabled:$('dubaiEnabled').checked}),
     titleVariants: $('titleVariants').checked,
     publicJobDetails: $('publicJobDetails').checked,
     mutedCompanies: splitCsv($('mutedCompanies').value),
@@ -448,6 +475,8 @@ $('settingsForm').addEventListener('submit', async (e) => {
   });
   $('saveStatus').textContent = res.ok ? 'Saved! Running check...' : 'Failed to save';
   if (res.ok) {
+    syncDubai((await res.json()).config.dubaiEnabled !== false);
+    $('dubaiMessage').textContent = '';
     await fetch('/api/check-now', { method: 'POST' });
     await refreshJobs();
     $('saveStatus').textContent = 'Saved and scanned!';

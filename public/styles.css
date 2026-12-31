@@ -363,3 +363,10 @@ body:has(#analysisView:not(.hidden)) :is(.alert-card,#iosInstallBanner,.top-bar)
 .region-tabs button {min-height:44px;line-height:1.25}
 .region-tabs button span {white-space:nowrap}
 #dubaiEnabled {width:18px;height:18px;accent-color:var(--accent);vertical-align:middle}
+.region-tabs {grid-template-columns:1fr 1.55fr 1.35fr}
+.dubai-control {display:flex;align-items:stretch;background:#102033;border-radius:10px;min-width:0}
+.dubai-control label {display:grid;place-items:center;cursor:pointer;min-width:32px;margin:0}
+#dubaiToggle {margin:0;width:18px;height:18px;accent-color:#10b981;cursor:pointer}
+#dubaiTab {padding:5px 2px;flex:1}
+#dubaiTab:disabled {opacity:.55;cursor:default}
+#dubaiMessage:not(:empty) {margin:0 0 10px}
